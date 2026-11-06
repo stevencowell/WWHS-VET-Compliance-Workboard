@@ -54,6 +54,10 @@ function open(){
   nav.append(chooser('Evernote','#quick-evernote'),chooser('ChatGPT','#quick-chatgpt'));
   const calendars=el('button','Calendars ›',{type:'button'});calendars.addEventListener('click',()=>{close();window.dispatchEvent(new Event('launchpad:choose-calendar'));});nav.append(calendars);
  }
+ if(document.documentElement.dataset.workspace==='launchpad'&&!Array.from(nav.querySelectorAll('a')).some(link=>link.href.replace(/\/$/,'')==='https://stevencowell.github.io/matrix')){
+  const matrix=workspaceLink('Matrix','https://stevencowell.github.io/matrix/');
+  matrix.addEventListener('click',()=>close());nav.append(matrix);
+ }
  const notes=workspaceLink('Clevernote','https://steve-notes.steven-cowell.chatgpt.site');
  notes.addEventListener('click',()=>close());nav.append(notes);
  if(document.querySelector('.chatgpt-chooser'))nav.append(chooser('ChatGPT','.chatgpt-chooser'));
