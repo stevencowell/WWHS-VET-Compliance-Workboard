@@ -91,12 +91,20 @@ class SummaryImport extends HTMLElement {
     this.build();this.resizeNotes=()=>this.querySelectorAll('.import-working-note textarea,.card-inline-field').forEach(fitNoteText);window.addEventListener('resize',this.resizeNotes);
     this.onStorage=event=>{if(event.key===INBOX_KEY||event.key===null){this.blocked=true;this.updateCount();this.reloadButton.hidden=false;this.say('Your task list changed in another tab. Reload saved work before saving here. Your draft is still on this page.',true);}};
     window.addEventListener('storage',this.onStorage);
+    this.onCarry = event => {
+      const {wing, key, message, fromList} = event.detail;
+      if (!this.inbox.items.some(item => item.origin?.wing===wing && item.origin.recordKey===key)) return;
+      // Never discard a pending edit to refresh a filtered list.
+      if (![...this.draftInputs.keys()].some(field => field.isConnected && this.list.contains(field))) this.renderItems();
+      if (fromList) this.say(message);
+    };
+    window.addEventListener('wwhs:carry-updated',this.onCarry);
     this.openToday=()=>{this.showCalendar(true);this.calendar.openDate(todaySydney(),'day');this.calendar.scrollIntoView({behavior:'smooth',block:'start'});};window.addEventListener('launchpad:open-today',this.openToday);
     this.openCalendarChoice=()=>this.showCalendar(true);window.addEventListener('launchpad:open-calendar',this.openCalendarChoice);if(location.hash==='#calendar')this.showCalendar(true);
     this.syncPlans();this.renderItems();this.displayDate=todaySydney();this.dayTimer=setInterval(()=>{const date=todaySydney();if(date!==this.displayDate&&!this.blocked&&!this.contains(document.activeElement)){this.displayDate=date;this.renderItems();}},30000);
     if(this.blocked)this.say('Your saved task list could not be opened. It has not changed. Save a backup before trying to recover it.',true);
   }
-  disconnectedCallback(){this.removeEventListener('input',this.captureDraft);window.removeEventListener('resize',this.resizeNotes);window.removeEventListener('launchpad:open-calendar',this.openCalendarChoice);window.removeEventListener('launchpad:open-today',this.openToday);clearInterval(this.dayTimer);window.removeEventListener('storage',this.onStorage);this.started=false;}
+  disconnectedCallback(){window.removeEventListener('wwhs:carry-updated',this.onCarry);this.removeEventListener('input',this.captureDraft);window.removeEventListener('resize',this.resizeNotes);window.removeEventListener('launchpad:open-calendar',this.openCalendarChoice);window.removeEventListener('launchpad:open-today',this.openToday);clearInterval(this.dayTimer);window.removeEventListener('storage',this.onStorage);this.started=false;}
   persist(next) {
     try {
       if(window.WWHS_TEAM_SESSION&&!window.WWHS_TEAM_SESSION.allowWrite(INBOX_KEY,next))throw new Error(window.WWHS_TEAM_SESSION.reason());
@@ -135,7 +143,7 @@ class SummaryImport extends HTMLElement {
       if(!this.persist({...this.inbox,items,workboardImports}))throw new Error('Your task list could not be saved.');
       item=this.inbox.items.find(x=>x.id===(item?.id||candidate.id));
     }
-    if(!silent){this.showCalendar(false);this.workstream=item.workstream;this.view=taskSection(item);this.expanded=true;this.openCards.add(item.id);this.searchInput.value='';this.renderItems();this.say(`“${item.title}” is in your task list. Your edits and progress stay with this card.`);this.nav.scrollIntoView({behavior:'smooth',block:'start'});}
+    if(!silent){this.showCalendar(false);this.workstream=item.workstream;this.view=this.sectionFor(item);this.expanded=true;this.openCards.add(item.id);this.searchInput.value='';this.renderItems();this.say(`“${item.title}” is in your task list. Your edits and progress stay with this card.`);this.nav.scrollIntoView({behavior:'smooth',block:'start'});}
     else if(!this.contains(document.activeElement))this.renderItems();
     return item;
   }
@@ -229,7 +237,7 @@ class SummaryImport extends HTMLElement {
     this.streamNav=element('nav',undefined,{'aria-label':'Work area',class:'import-workstreams'});this.streamButtons={};
     for(const[key,label]of Object.entries({all:'All work',...WORKSTREAMS})){const control=button(label,()=>this.setWorkstream(key));this.streamButtons[key]=control;this.streamNav.append(control);}this.append(this.streamNav);
     this.nav=element('nav',undefined,{'aria-label':'Task views',class:'import-tabs'});this.tabs={};
-    for(const [key,label]of [['ready','Today'],['upcoming','Soon'],['waiting','Waiting'],['notes','My Notes'],['done','Done']]){const b=button(label,()=>{this.searchInput.value='';this.view=key;this.expanded=false;this.renderItems();});this.tabs[key]={button:b,label};this.nav.append(b);}this.append(this.nav);
+    for(const [key,label]of [['ready','Today'],['upcoming','Soon'],['waiting','Waiting'],['carried','Carried forward'],['notes','My Notes'],['done','Done']]){const b=button(label,()=>{this.searchInput.value='';this.view=key;this.expanded=false;this.renderItems();});this.tabs[key]={button:b,label};this.nav.append(b);}this.append(this.nav);
     this.viewHelp=element('p','',{class:'import-help',role:'status','aria-live':'polite'});this.list=element('div',undefined,{class:'import-list'});this.append(this.viewHelp,this.list);
     this.earlier=element('details',undefined,{class:'import-other'});this.earlierHeading=element('summary');this.earlierList=element('div',undefined,{class:'import-list'});this.earlier.append(this.earlierHeading,element('p','The new task file replaces these earlier notes. Their text and edits are kept here. Restore one only if it has work missing from the new task.',{class:'import-help'}),this.earlierList);this.append(this.earlier);
     const footer=element('div',undefined,{class:'import-footer'});footer.append(element('p','Saved in this browser. Use Open backup or Save backup at the top. Email and Evernote are not changed.',{class:'import-help'}));this.clearNotesButton=button('Clear unfinished email notes',()=>this.openClearNotes(),'import-danger');footer.append(this.clearNotesButton);this.append(footer);
@@ -317,7 +325,7 @@ class SummaryImport extends HTMLElement {
     choices.append(desktop,web);this.chatGPTChooser.append(choices,element('p','If the desktop app does not open, choose Web app or open ChatGPT from your Start menu.',{class:'import-help'}),button('Cancel',()=>this.chatGPTChooser.close()));this.append(this.chatGPTChooser);
   }
   showCalendar(open){if(this.scope)open=false;this.taskArea.hidden=open;this.calendar.hidden=!open;this.calendarToggle.textContent=open?'Back to tasks':'Calendar';this.calendarToggle.setAttribute('aria-pressed',String(open));if(open)this.calendar.setTasks(this.inbox.items);}
-  openCalendarTask(id){const item=this.inbox.items.find(x=>x.id===id);if(!item)return;this.openCards.add(item.id);this.showCalendar(false);this.workstream=item.workstream;this.searchInput.value='';this.view=taskSection(item);this.expanded=true;this.renderItems();const card=[...this.list.querySelectorAll('article')].find(x=>x.dataset.taskKey===(item.taskKey||item.id));card?.scrollIntoView({behavior:'smooth',block:'center'});}
+  openCalendarTask(id){const item=this.inbox.items.find(x=>x.id===id);if(!item)return;this.openCards.add(item.id);this.showCalendar(false);this.workstream=item.workstream;this.searchInput.value='';this.view=this.sectionFor(item);this.expanded=true;this.renderItems();const card=[...this.list.querySelectorAll('article')].find(x=>x.dataset.taskKey===(item.taskKey||item.id));card?.scrollIntoView({behavior:'smooth',block:'center'});}
   buildNoteEditor(){
     this.noteEditor=element('details',undefined,{class:'import-input'});this.noteEditor.append(element('summary','Write your own note'));
     this.noteForm=element('form');this.noteInputs={};
@@ -341,7 +349,7 @@ class SummaryImport extends HTMLElement {
     const item=enrich({...old,...values,workstream:old?.workstream||(this.workstream==='all'?'personal':this.workstream),createdOn:old?old.createdOn:todaySydney(),lastActionOn:old?recordNoteAction(old,{...values,dueDate:values.dueDate||null}).lastActionOn:null,id,personal:true,taskKey:old?.taskKey||`personal:${id}`,dueDate:values.dueDate||null,status:values.action?'review':'note',reason:'Your own note',dirty:[...new Set([...(old?.dirty||[]),'title','source','action','dueDate'])]});
     const items=old?this.inbox.items.map(x=>x.id===id?item:x):[...this.inbox.items,item];
     if(!this.persist({...this.inbox,items}))return;
-    this.view=taskSection(item);this.noteEditor.open=false;this.editingNote=null;this.noteForm.reset();this.renderItems();this.say(`Saved “${item.title}” in ${this.tabs[this.view].label}.`);this.nav.scrollIntoView({behavior:'smooth',block:'start'});
+    this.view=this.sectionFor(item);this.noteEditor.open=false;this.editingNote=null;this.noteForm.reset();this.renderItems();this.say(`Saved “${item.title}” in ${this.tabs[this.view].label}.`);this.nav.scrollIntoView({behavior:'smooth',block:'start'});
   }
   importText(text){try{if(text.trim().startsWith('{'))this.importData(validateInbox(text));else this.importData({items:parseSummary(text)});}catch(error){this.say(error.message,true);}}
   async importFile(file,{backupOnly=false}={}){
@@ -413,17 +421,20 @@ class SummaryImport extends HTMLElement {
     const clarity=item.origin?globalThis.WWHS_TASK_CLARITY?.describe(item.origin.wing,{...item.taskHelp,id:item.origin.taskId,title:item.title}):null;
     const displayTitle=clarity?.title&&!item.dirty?.includes('title')?clarity.title:item.title;
     if(item.origin){article.classList.add('is-workboard-task');article.dataset.originWing=item.origin.wing;}
+    const carryEntry=this.carryEntries?.get(item.id);
     const active=['review','added'].includes(item.status)&&!sourceCompleted(item);const dependencies=item.dependsOn.map(key=>this.inbox.items.find(x=>x.taskKey===key));
     const blockedBy=dependencies.some(x=>!x||x.status!=='done')||(item.forecast?.asOf===todaySydney()&&(item.forecast.blocked||(item.forecast.active&&item.forecast.section==='waiting')));
     const head=element('div',undefined,{class:'import-card-top'});head.append(element('strong',item.title));
-    if(active){const pin=button(isPinned(item)?'Unpin':'Pin for today',()=>this.togglePin(this.inbox.items.find(x=>x.id===item.id)||item),'import-pin');pin.setAttribute('aria-label',`${isPinned(item)?'Unpin':'Pin for today'}: ${item.title}`);pin.setAttribute('aria-pressed',String(isPinned(item)));pin.disabled=this.blocked||(!isPinned(item)&&blockedBy);head.append(pin);}article.append(head);article.append(element('p',this.actionDateLabel(item),{class:'import-last-action',title:'Latest saved edit or status change; otherwise the date added to Launchpad. Older notes may not have a recorded date.'}));
+    if(active&&!carryEntry?.target){const pin=button(isPinned(item)?'Unpin':'Pin for today',()=>this.togglePin(this.inbox.items.find(x=>x.id===item.id)||item),'import-pin');pin.setAttribute('aria-label',`${isPinned(item)?'Unpin':'Pin for today'}: ${item.title}`);pin.setAttribute('aria-pressed',String(isPinned(item)));pin.disabled=this.blocked||(!isPinned(item)&&blockedBy);head.append(pin);}article.append(head);article.append(element('p',this.actionDateLabel(item),{class:'import-last-action',title:'Latest saved edit or status change; otherwise the date added to Launchpad. Older notes may not have a recorded date.'}));
     const chips=element('div',undefined,{class:'import-chips'});
-    chips.append(element('span',WORKSTREAMS[item.workstream],{class:`import-chip workstream-${item.workstream}`}));
-    if(this.searchInput.value.trim())chips.append(element('span',this.tabs[taskSection(item)]?.label||'Earlier imports',{class:'import-chip'}));
+    const originalTerm=carryEntry?.period.match(/^(\d{4})-t([1-4])$/);
+    const termLabel=originalTerm?' · '+originalTerm[1]+' · Term '+originalTerm[2]:'';
+    chips.append(element('span',WORKSTREAMS[item.workstream]+termLabel,{class:`import-chip workstream-${item.workstream}`}));
+    if(this.searchInput.value.trim())chips.append(element('span',this.tabs[this.sectionFor(item)]?.label||'Earlier imports',{class:'import-chip'}));
     if(item.personal)chips.append(element('span','My note',{class:'import-chip'}));if(item.status==='superseded')chips.append(element('span','Earlier import — inactive',{class:'import-chip'}));if(item.status==='dismissed')chips.append(element('span','Put aside',{class:'import-chip'}));
     chips.append(element('span',PRIORITIES[item.priority],{class:`import-chip priority-${item.priority||'unknown'}`}));if(item.nextAction)chips.append(element('span',NEXT_ACTIONS[item.nextAction],{class:'import-chip'}));
     for(const[key,label]of [['dueDate','Due'],['eventDate','Event'],['followUpDate','Follow up']])if(item[key])chips.append(element('span',`${label}: ${dateLabel(item[key])}`,{class:'import-chip'}));
-    if(isPinned(item))chips.append(element('span','📌 Pinned for today',{class:'import-chip'}));if(item.duplicateOf)chips.append(element('span','Duplicate kept for reference',{class:'import-chip'}));if(item.status==='done'||sourceCompleted(item))chips.append(element('span',sourceCompleted(item)?(item.forecast?.sourceStatus==='completed-externally'?'✓ Completed outside this app':'✓ Complete in workboard'):'✓ Done',{class:'import-chip'}));article.append(chips);
+    if(!carryEntry?.target&&isPinned(item))chips.append(element('span','📌 Pinned for today',{class:'import-chip'}));if(item.duplicateOf)chips.append(element('span','Duplicate kept for reference',{class:'import-chip'}));if(item.status==='done'||sourceCompleted(item))chips.append(element('span',sourceCompleted(item)?(item.forecast?.sourceStatus==='completed-externally'?'✓ Completed outside this app':'✓ Complete in workboard'):'✓ Done',{class:'import-chip'}));article.append(chips);
     article.append(element('p',item.reason,{class:'import-reason'}));
     if(item.dateNote)article.append(element('p',item.dateNote,{class:'import-uncertain'}));
     if(item.waitingOn)article.append(element('p',`Waiting on: ${item.waitingOn}`,{class:'import-help'}));
@@ -432,7 +443,8 @@ class SummaryImport extends HTMLElement {
     action.dataset.helpField='action';
     action.addEventListener('change',()=>{if(!action.value.trim()){action.value=item.action;this.say('Keep a short action, or put the task aside.',true);return;}if(this.updateItem(item.id,{action:action.value.trim()})){frontText.value=action.value.trim();syncFrontCopy(frontText.value);}});if(item.personal&&item.source)article.append(element('pre',item.source,{class:'import-source'}));
     if(item.origin){
-      const sourceLink=new URL(item.origin.wing==='tas'?'head-teacher-tas/':'./',repositoryRoot);sourceLink.hash=item.origin.route;
+      const sourceLink=new URL(item.origin.wing==='tas'?'head-teacher-tas/':'./',repositoryRoot);sourceLink.hash=carryEntry?.wing==='tas'
+        ? '#task/'+encodeURIComponent(item.origin.taskId)+'?record='+encodeURIComponent(carryEntry.key) : item.origin.route;
       article.append(element('a',`Open ${WORKSTREAMS[item.origin.wing]} task`,{href:sourceLink.href,class:'import-origin-link'}),element('p','Mark done here to record your part. Complete the checklist in the VET or TAS task.',{class:'import-help'}));
     }
     if(!item.personal&&!item.origin){
@@ -467,7 +479,7 @@ class SummaryImport extends HTMLElement {
     const quickControls=element('div',undefined,{class:'import-card-controls import-card-quick-controls','aria-label':`Quick actions for ${item.title}`});
     if(item.origin||item.help){const ai=button('Prepare with AI',()=>this.taskHelpDialog.open(item.id),'import-ai-help');ai.setAttribute('aria-label',`Prepare with AI: ${item.title}`);ai.addEventListener('pointerdown',event=>event.preventDefault());quickControls.append(ai);}
     if(!this.scope){const stream=element('select',undefined,{'aria-label':`Work area for ${item.title}`});for(const[value,label]of Object.entries(WORKSTREAMS))stream.append(element('option',label,{value}));stream.value=item.workstream;stream.disabled=this.blocked;stream.addEventListener('change',()=>{if(this.updateItem(item.id,{workstream:stream.value},true))this.say(`“${item.title}” is in ${WORKSTREAMS[stream.value]}. Its source task and progress are unchanged.`);});quickControls.append(stream);}
-    if(!item.duplicateOf&&item.status!=='superseded'){
+    if(!carryEntry?.target&&!item.duplicateOf&&item.status!=='superseded'){
       const group=element('select',undefined,{'aria-label':`Move to section for ${item.title}`});
       const options=[['ready','Today'],['upcoming','Soon'],['waiting','Waiting'],['notes','My Notes'],['done','Done']];
       for(const[value,label]of options)group.append(element('option',label,{value}));
@@ -484,10 +496,10 @@ class SummaryImport extends HTMLElement {
     if(item.personal&&['note','review'].includes(item.status))controls.append(button('Edit my note',()=>this.editPersonal(item)));
     if(active){
 
-      const adapter=globalThis.WWHS_WORKBOARD_ADAPTER;
-      if(item.origin && item.origin.wing===adapter?.wing){
-        const carry=adapter.carryControl?.(item.origin.recordKey);
-        if(carry){carry.querySelector('button').disabled=this.blocked;quickControls.append(carry);}
+      if(carryEntry){
+        const carry=window.WWHS_CARRY.cardControl(item,carryEntry);
+        carry.querySelector('button').disabled=this.blocked;
+        quickControls.append(carry);
       }
       const done=button('Mark done',()=>this.setProgress(item,'done'));done.disabled=this.blocked;quickControls.append(done);
 
@@ -519,7 +531,7 @@ class SummaryImport extends HTMLElement {
     frontText.addEventListener('keydown',event=>event.stopPropagation());
     summary.setAttribute('aria-label',`Expand or collapse ${item.title}`);
     const summaryCopy=element('span',undefined,{class:'import-card-summary-copy'});
-    summaryCopy.append(element('span',item.origin?[WORKSTREAMS[item.origin.wing],item.forecast?.period,clarity?.kindLabel].filter(Boolean).join(' · '):`Launchpad · ${item.personal?'My note':'Email / imported note'}`,{class:'task-clarity-meta'}));
+    summaryCopy.append(element('span',item.origin?[WORKSTREAMS[item.origin.wing],originalTerm?originalTerm[1]+' · Term '+originalTerm[2]:item.forecast?.period,clarity?.kindLabel].filter(Boolean).join(' · '):`Launchpad · ${item.personal?'My note':'Email / imported note'}`,{class:'task-clarity-meta'}));
     const inlineField=(key,value,label,{required=false,maxlength=2000,className=''})=>{
       const field=element('textarea',value,{class:`card-inline-field ${className}`,rows:'1',maxlength:String(maxlength),'aria-label':`${label} for ${item.title}`,title:'Click to edit. Changes save automatically.',placeholder:required?'Enter the main wording':'Click to add a description'});
       field.disabled=this.blocked;field.dataset.helpField=key;
@@ -587,16 +599,22 @@ class SummaryImport extends HTMLElement {
     else if(stale)section.append(element('p',`Open ${WORKSTREAMS[item.origin.wing]} to update the schedule. This shows the last saved information.`,{class:'import-forecast-stale'}));
     return section;
   }
+  sectionFor(item,today=todaySydney()){
+    return this.carryEntries?.get(item.id)?.target ? 'carried' : taskSection(item,today);
+  }
   renderItems(){
     if(this.scope)this.workstream=this.scope;
     const query=this.searchInput.value.trim();this.clearSearch.hidden=!query;
     const today=todaySydney();const visible=this.inbox.items.filter(x=>this.workstream==='all'||x.workstream===this.workstream);
     for(const[key,control]of Object.entries(this.streamButtons)){control.setAttribute('aria-pressed',String(this.workstream===key));control.textContent=`${key==='all'?'All work':WORKSTREAMS[key]} (${this.inbox.items.filter(x=>(key==='all'||x.workstream===key)&&taskSection(x,today)!=='done').length})`;}
-    const inView=(x,key)=>taskSection(x,today)===key;
+    this.carryEntries=window.WWHS_CARRY?.listEntries(this.inbox.items,today) || new Map();
+    const inView=(x,key)=>this.sectionFor(x,today)===key;
+    this.tabs.carried.button.hidden=!visible.some(item=>inView(item,'carried'));
+    if (this.view==='carried' && this.tabs.carried.button.hidden) this.view='ready';
     for(const[key,{button:b,label}]of Object.entries(this.tabs)){b.textContent=`${label} (${visible.filter(x=>inView(x,key)).length})`;b.setAttribute('aria-pressed',String(!query&&this.view===key));}
     const sorted=visible.filter(x=>query?matchesNoteSearch(x,query):inView(x,this.view)).sort((a,b)=>Number(isPinned(b,today))-Number(isPinned(a,today))||(this.view==='upcoming'?(nextDate(a)||'9999-12-31').localeCompare(nextDate(b)||'9999-12-31')||rank(b,today)-rank(a,today):rank(b,today)-rank(a,today)));
     this.list.replaceChildren();this.nav.hidden=false;
-    this.viewHelp.textContent={ready:'Pin for today saves a task at the top immediately. Pins reset each day; the tasks stay in your list.',upcoming:'Upcoming and later work. Dated tasks appear first; add a date when it is known.',waiting:'Tasks waiting on a reply or other work. Add a follow-up date to bring a task back to Today.',later:'Useful work you have chosen to leave for later.',notes:'Your own notes, useful information and tasks put aside.',done:'Completed tasks are saved here. Review again returns a task to your active work.',dismissed:'Tasks you put aside are saved here. Review again restores them.'}[this.view];
+    this.viewHelp.textContent={carried:'Still open. Undo carry forward to restore the original task list placement.',ready:'Pin for today saves a task at the top immediately. Pins reset each day; the tasks stay in your list.',upcoming:'Upcoming and later work. Dated tasks appear first; add a date when it is known.',waiting:'Tasks waiting on a reply or other work. Add a follow-up date to bring a task back to Today.',later:'Useful work you have chosen to leave for later.',notes:'Your own notes, useful information and tasks put aside.',done:'Completed tasks are saved here. Review again returns a task to your active work.',dismissed:'Tasks you put aside are saved here. Review again restores them.'}[this.view];
     if(query)this.viewHelp.textContent=`${sorted.length} matching ${sorted.length===1?'card':'cards'} in ${this.workstream==='all'?'all work':WORKSTREAMS[this.workstream]}, across all sections including Done and Earlier imports. Clear search or choose a section to return.`;
     if(!sorted.length)this.list.append(element('p',query?'No notes match these keywords.':this.inbox.items.length?'Nothing in this view.':'Add a note, paste an email or bring a task here from VET or TAS.',{class:'import-empty'}));
     const shown=!query&&this.view==='ready'&&!this.expanded?sorted.slice(0,Math.max(5,sorted.filter(x=>isPinned(x,today)).length)):sorted;shown.forEach(x=>this.list.append(this.card(x)));

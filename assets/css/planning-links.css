@@ -1,0 +1,31 @@
+.planning-links {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  background: var(--surface-soft);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.planning-links h3 { margin: 0 0 9px; color: var(--ink); font-size: 16px; }
+.planning-destinations { display: flex; flex-wrap: wrap; gap: 6px; }
+.planning-links a {
+  display: inline-flex; align-items: center; max-width: 100%; min-height: 38px;
+  font-size: 14px; line-height: 1.35; font-weight: 650; padding: 7px 11px;
+  background: var(--surface); color: var(--accent); border: 1px solid var(--line);
+  border-radius: 8px; text-decoration: none;
+}
+.planning-links a:hover { text-decoration: underline; border-color: currentColor; }
+.planning-links a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.planning-links p, .planning-links summary { font-size: 14px; line-height: 1.45; color: var(--ink); margin: 7px 0 0; }
+.planning-links summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+.planning-links details a { margin-top: 8px; }
+@media(max-width: 520px) {
+  .planning-links {padding: 12px;}
+  .planning-links a {min-height: 44px;}
+}
+
+.planning-shared > div {border-top:1px solid var(--line); padding:9px 0; margin-top:9px;}
+.planning-shared > div > strong {font-size:14px;}
+.planning-links .planning-shared a {margin-top:0;}
+.planning-shared p {font-size:13px; margin-top:5px;}

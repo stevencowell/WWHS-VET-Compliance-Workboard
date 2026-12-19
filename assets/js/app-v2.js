@@ -1256,6 +1256,7 @@
           <details class="source-details"><summary>Show source details</summary><div class="source-mini-list">${sources.map(({ id: sourceId, item }) => item ? `<div><strong>${esc(item.title)}</strong><span>${esc(item.note)}</span>${sourceGuidance(item, task, sourceId)}</div>` : `<p><strong>${esc(sourceId)}</strong><span>Controlled or local source—confirm the current authorised version.</span></p>`).join("")}</div></details>${historyPanel(record)}
         </div></details>
       </div>`;
+    window.WWHS_PLANNING?.install("vet", task, taskDialogContent);
     const reviewState = readReviewState();
     taskFormReviewSnapshot = { taskId: task.id, raw: reviewState.raw, readable: reviewState.readable, note: externalReviewNote(task) };
     if (!taskDialog.open) taskDialog.showModal();

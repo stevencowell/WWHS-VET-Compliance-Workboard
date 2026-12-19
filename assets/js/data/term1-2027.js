@@ -71,7 +71,7 @@
     { number: 8, start: "2027-11-29", end: "2027-12-03", theme: "Archive and roll over controlled markbooks" },
     { number: 9, start: "2027-12-06", end: "2027-12-10", theme: "Test records, privacy and improvement actions" },
     { number: 10, start: "2027-12-13", end: "2027-12-17", theme: "Complete year-end assurance" },
-    { number: 11, start: "2027-12-20", end: "2027-12-20", theme: "Final-day closure and 2028 handover" }
+    { number: 11, start: "2027-12-20", end: "2027-12-20", theme: "Staff development · local closure and 2028 handover to check" }
   ];
 
   function displayRange(week) {
@@ -964,7 +964,7 @@
     { number: 1, label: "Term 1", staffStart: "2027-01-28", studentStart: "2027-02-03", end: "2027-04-09", weeks },
     { number: 2, label: "Term 2", staffStart: "2027-04-27", studentStart: "2027-04-29", end: "2027-07-02", weeks: termTwoWeeks },
     { number: 3, label: "Term 3", staffStart: "2027-07-19", studentStart: "2027-07-20", end: "2027-09-24", weeks: termThreeWeeks },
-    { number: 4, label: "Term 4", staffStart: "2027-10-11", studentStart: "2027-10-12", end: "2027-12-20", weeks: termFourWeeks }
+    { number: 4, label: "Term 4", staffStart: "2027-10-11", studentStart: "2027-10-11", end: "2027-12-17", developmentDay: "2027-12-20", weeks: termFourWeeks }
   ];
 
 
@@ -1001,13 +1001,26 @@
       }
       task.actionSteps = days.map(day=>new Intl.DateTimeFormat('en-AU',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'))+': if this is a school working day, check VET Teams and Statewide Staffroom, send relevant updates to affected teachers, and assign required actions and follow-up dates. Record a confirmed holiday or non-working day as not applicable.');
       task.auditSteps = task.actionSteps.map((text,index)=>({id:'r01-'+days[index],rowId:'R01',text,sourceFileIds:['school-procedure-05'],authorityCheck:'Use the current school working calendar; these are local daily checks, not NESA deadlines.'}));
+      // Keep saved dated steps and their indices intact. State calendar changes
+      // must never invalidate old checklists or turn a staff day into attendance.
       task.dailyCheckDates = days;
+      task.studentDates = days.filter(iso => iso <= term.end && iso >= term.studentStart);
       task.recurrence = 'daily-grouped-by-week';
       task.dailyCalendarBasis = 'Published Eastern Division student term days, excluding NSW public holidays. Confirm local variations; staff-only days follow current school work arrangements.';
       task.timing = 'Daily checks for the listed student term days in Term '+term.number+' Week '+week.number+'. Public holidays and scheduled student-free days are excluded; check local school variations.';
+      if (term.number === 4 && week.number === 1) {
+        task.studentDates.unshift(term.studentStart);
+        task.windowStart = term.studentStart;
+        task.timing = 'Students start Monday 11 October. Check opening-day updates as well as the saved Tuesday–Friday checks. Confirm school arrangements.';
+      }
+      if (term.developmentDay === week.start) {
+        task.dailyCalendarBasis = 'Staff development only. Confirm local school arrangements.';
+        task.timing = '20 December is staff development. Check local working arrangements before using this saved reminder.';
+      }
       task.doneWhen = 'Every applicable dated working-day check is complete, confirmed non-working days are identified, and required actions have reached the responsible staff.';
     }
-    auditTask('2027-t'+term.number+'-attendance','c-11-term-end-attendance',term.number,term.weeks.length,{dueDate:term.end,windowStart:term.end,windowEnd:term.end,timing:'Local attendance export on the published last student day of term; confirm any WWHS variation.',deadlineState:'local-planning'});
+    const lastStudentWeek = term.weeks.find(week => week.start <= term.end && term.end <= week.end);
+    auditTask('2027-t'+term.number+'-attendance','c-11-term-end-attendance',term.number,lastStudentWeek.number,{dueDate:term.end,windowStart:term.end,windowEnd:term.end,timing:'Provisional attendance reminder for the last student day. Confirm the WWHS timetable and local hand-off.',deadlineState:'local-planning'});
     if(term.number>1) auditTask('2027-t'+term.number+'-calendar-refresh','a-02-build-live-calendar',term.number,1,{title:'Refresh this term’s VET calendar'});
   }
   auditTask('2027-w01-markbook-setup','a-09-set-up-markbooks',1,1,{dependencies:['2027-g07-codes']});
@@ -1037,40 +1050,45 @@
   const examVerification = allScheduledTasks.find(task=>task.id==='2027-t3-w01-exam-entry');
   examVerification.dependencies.push('2027-t2-w01-exam-intentions');
 
-  // Published NESA 2027 timetable, Detailed TOA worksheet (21 September 2026).
+  // NESA 2027 Detailed TOA worksheet, revision of 27 October 2026.
   // Retain preparation windows separately and never mark them as official cut-offs.
   const officialControls = {
-    't1-02-external-vet-entries': {due:'2027-03-17',open:'2027-02-02',rows:'15–17',label:'TAFE NSW outside-school entry where applicable'},
-    't1-01-usi-verification': {due:'2027-04-02',open:'2027-02-02',rows:'22–24',label:'School-delivered VET USI entry according to sector/RTO responsibility'},
-    't2-01-confirm-rto-qualification': {due:'2027-05-13',open:'2027-03-30',rows:'43–45',label:'Confirm RTO and qualification'},
-    't2-02-sbat-status': {due:'2027-05-13',open:'2027-03-30',rows:'46–47',label:'SBAT status and applicable TCID'},
-    't2-03-enter-competencies': {due:'2027-05-13',open:'2027-03-30',rows:'48–50',label:'Enter competencies intended for study; outcomes remain evidence-supported'},
-    't3-05-hsc-estimates': {due:'2027-09-17',open:'2027-08-02',rows:'93',label:'HSC VET exam estimates'},
-    't4-01-year11-final-outcomes': {due:'2027-10-22',rows:'127–128',label:'Final Year 11 competencies and work-placement hours'},
-    't4-03-year12-year10-final-data': {due:'2027-11-19',rows:'152–154',label:'Final Year 12/Year 10 competency outcomes and Year 12 placement hours'},
-    't4-04-year9-short-course-entries': {due:'2027-11-19',open:'2027-02-02',rows:'26',label:'Applicable Year 9 White Card/First Aid entry and USI'}
+    't1-02-external-vet-entries': {due:'2027-03-17',open:'2027-02-02',rows:'16–18',label:'Years 10–12 outside-school entry 98201 for TAFE NSW delivery of EVET Funded or SBAT only'},
+    't1-01-usi-verification': {due:'2027-04-02',open:'2027-02-02',rows:'23–25',label:'Years 10–12 school-delivered VET USI entry only. External RTOs using RTOs Online follow the due date published there'},
+    't2-01-confirm-rto-qualification': {due:'2027-05-13',open:'2027-03-30',rows:'44–46',label:'Confirm the RTO and qualification for Years 10–12 VET courses excluding TAFE NSW delivery'},
+    't2-02-sbat-status': {due:'2027-05-13',open:'2027-03-30',rows:'47–48',label:'Years 11–12 SBAT status and applicable TCID'},
+    't2-03-enter-competencies': {due:'2027-05-13',open:'2027-03-30',rows:'49–51',label:'Enter intended competencies for Years 10–12. Record outcomes separately when supported by evidence'},
+    't3-05-hsc-estimates': {due:'2027-09-17',open:'2027-08-02',rows:'94',label:'HSC VET exam estimates for Year 12 students intending to sit the exam'},
+    't4-01-year11-final-outcomes': {due:'2027-10-22',rows:'128–129',label:'Final Year 11 competencies and applicable work-placement hours'},
+    't4-03-year12-year10-final-data': {due:'2027-11-19',rows:'153–155',label:'Final Year 12 and Year 10 competency outcomes and applicable Year 12 placement hours'},
+    't4-04-year9-short-course-entries': {due:'2027-11-19',open:'2027-02-02',rows:'27',label:'Year 9 work experience White Card or First Aid competency and USI through a school system or sector RTO only'}
   };
   for(const task of allScheduledTasks) {
     const control = officialControls[task.canonicalTaskId];
     if(!control) continue;
     task.planningWindow = {start:task.windowStart,end:task.windowEnd};
-    task.officialDeadline = {...control,sourceId:'NESA-TOA',url:'https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027',checkedOn:'2026-09-24'};
+    task.officialDeadline = {...control,sourceId:'NESA-TOA',url:'https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027',revision:'2026-10-27',checkedOn:'2026-12-19'};
     task.externalDueDate = control.due;
     task.dueDate = control.due;
     task.windowEnd = control.due;
     task.deadlineState = 'published-nesa-2027';
-    task.dueAuthority = 'NESA 2027 Timetable of Actions, Detailed TOA rows '+control.rows+': '+control.label+'. Recheck later amendments and current sector/RTO instructions.';
+    task.dueAuthority = 'NESA 2027 Detailed TOA, '+(control.rows.includes('–') ? 'rows ' : 'row ')+control.rows+' (27 October 2026). '+control.label+'. Recheck amendments and current sector or RTO instructions.';
     task.timing += ' Published NESA due date: '+control.due+'.';
   }
   const tafeEntry = allScheduledTasks.find(task=>task.id==='2027-w02-external');
   tafeEntry.title='Confirm TAFE NSW outside-school VET entries';
-  tafeEntry.trigger='A student has a TAFE NSW (RTO 98201) outside-school VET entry covered by the current NESA action';
-  tafeEntry.timing='Check TAFE NSW (RTO 98201) outside-school entries in Term 1 Week 2. The published NESA deadline is 17 March 2027 for this TAFE NSW action only; follow current instructions and dates for other external providers.';
-  tafeEntry.applicability={cohorts:['Applicable TAFE NSW (RTO 98201) outside-school VET students'],conditions:'Only the TAFE NSW outside-school entry action in NESA 2027 Detailed TOA rows 15–17. Other external providers follow their current instructions and deadlines.'};
-  tafeEntry.officialDeadline.appliesTo='TAFE NSW (RTO 98201) outside-school VET entry only';
+  tafeEntry.trigger='TAFE NSW delivers an EVET Funded program or a school-based apprenticeship or traineeship (SBAT) for a student in Years 10–12.';
+  tafeEntry.timing='Plan to check outside-school code 98201 in Term 1 Week 2, subject to the WWHS timetable. The 17 March 2027 deadline covers this TAFE NSW action only. Check other providers separately.';
+  tafeEntry.applicability={cohorts:['Years 10–12 with TAFE NSW as the EVET Funded or SBAT provider'],conditions:'NESA 2027 Detailed TOA rows 16–18 apply to the TAFE NSW outside-school entry only. Other external providers follow their current instructions and deadlines.'};
+  tafeEntry.officialDeadline.appliesTo='TAFE NSW (outside-school code 98201) for Years 10–12 EVET Funded or SBAT only';
   tafeEntry.officialDeadline.otherProviders='Confirm each current provider/EVET instruction and deadline separately';
   tafeEntry.guidance={why:'The published 17 March NESA deadline applies to the TAFE NSW outside-school entry action. Other external providers may have different dates and entry routes.',commonTrap:'Applying the TAFE NSW date to every external provider.'};
-  tafeEntry.liveVerification.check='Confirm this entry is within the current TAFE NSW (RTO 98201) NESA action, then check provider confirmation and the authorised entry owner. Confirm other providers separately.';
+  tafeEntry.liveVerification.check='Check that TAFE NSW delivers the applicable EVET Funded program or SBAT. Confirm the outside-school code and authorised entry owner against current NESA guidance.';
+
+  const usiEntry=allScheduledTasks.find(task=>task.id==='2027-w02-usi');
+  usiEntry.officialDeadline.appliesTo='Years 10–12 school-delivered VET USIs only';
+  usiEntry.officialDeadline.otherProviders='For external RTO delivery using RTOs Online, check the due date published in RTOs Online.';
+  usiEntry.timing='Plan to check learner and provider records in Week 2 (8–12 February), subject to the WWHS timetable. School-delivered VET USIs for Years 10–12 are due by 2 April 2027. Follow sector RTO guidance on who enters them in Schools Online or RTOs Online. '+usiEntry.officialDeadline.otherProviders;
 
   const competencyEntry = allScheduledTasks.find(task=>task.id==='2027-t2-w04-competencies');
   competencyEntry.week=2;
@@ -1084,23 +1102,27 @@
   competencyEntry.hardDependencies=[];
   const usiFollowUp=allScheduledTasks.find(task=>task.id==='2027-t2-w03-usi-exceptions');
   usiFollowUp.title='Follow up unresolved USI exceptions after the published deadline';
-  usiFollowUp.timing='Any unresolved USI exception after 2 April 2027 needs the current RTO owner and an authorised correction route; this May review is not an extension of the NESA deadline.';
+  usiFollowUp.timing='For unresolved school-delivered VET USIs after 2 April 2027, confirm the responsible RTO contact and authorised correction route. This May review is not an extension of the NESA deadline. '+usiEntry.officialDeadline.otherProviders;
 
+  // Retain the original 41 task groups, including staff handover on 20 Dec.
+  termFourWeeks[0].start = '2027-10-11';
+  termFourWeeks[10].staffOnly = true;
   const operatingCycle2027 = {
     id: "wwhs-vet-2027-full-year-cycle",
     title: "2027 plan · the full year",
     operatingYear: 2027,
     state: "2027 OPERATING CYCLE — CURRENT NESA/RTO/WWHS SOURCES AND SHARED TEAM STATE REQUIRE ACTIVATION",
     calendar: {
-      basis: "NSW Department of Education 2027 Eastern division dates; WWHS is not listed as a late-start Western division school. Check against the WWHS staff calendar before starting.",
+      basis: "NSW Department of Education 2027 Eastern division dates; Wagga Wagga High is outside the Western late-start list. Term 4 students attend 11 October–17 December. Staff development is 20 December. Check against the WWHS staff calendar before starting.",
       sourceUrl: "https://education.nsw.gov.au/schooling/calendars/2027",
       lateStartListUrl: "https://education.nsw.gov.au/schooling/calendars/late-start-schools",
       staffSetupStart: "2027-01-28",
       studentStart: "2027-02-03",
-      termEnd: "2027-12-20",
+      termEnd: "2027-12-17",
+      developmentDay: "2027-12-20",
       terms: terms.map(term => ({ number: term.number, staffStart: term.staffStart, studentStart: term.studentStart, end: term.end })),
       status: "published-full-year-term-windows-school-calendar-to-confirm",
-      checkedOn: "2026-09-24",
+      checkedOn: "2026-12-19",
       publicHolidaysSourceUrl: "https://www.nsw.gov.au/about-nsw/public-holidays",
       dailyCheckBasis: "Published student term weekdays excluding NSW public holidays; staff-only days and local variations follow the current school arrangements.",
       publicHolidays: [...publicHolidays2027]
@@ -1139,7 +1161,7 @@
     eventTemplates,
     interruptWorkflows: ["safety-incident", "placement", "confirm-delivery", "onboard-learners", "corrective-action", "handover"],
     sourceWarnings: [
-      "The 2027 NESA Timetable of Actions was published in September 2026. Listed external dates were checked on 24 September; recheck amendments before acting.",
+      "The 2027 NESA timetable was updated on 27 October 2026 and checked on 19 December 2026. Recheck each action before relying on it. Published dates do not confirm local completion.",
       "Check the current 2027 RTO coordinator term guides and WWHS staff calendar before starting.",
       "The Principal or authorised delegate must confirm the local Head Teacher VET, Coordinator, Assistant, deputy and verifier split.",
       "Published NESA dates are linked to their 2027 action rows; other reminder windows are local planning dates until confirmed.",

@@ -1,6 +1,6 @@
 const workStorage=()=>globalThis.WWHS_STORAGE||globalThis.localStorage;
 // One planning surface. Specialist records remain owned by their existing workboards.
-import '../../morning-launchpad/assets/summary-import.mjs?v=carry-20261219';
+import '../../morning-launchpad/assets/summary-import.mjs?v=periods-20261219';
 import {installWorkspaceBackup} from './workspace-backup-ui.mjs?v=carry-20261219';
 import {INBOX_KEY, validateInbox, taskSection, todaySydney} from '../../morning-launchpad/assets/summary-core.mjs?v=tas-staff-readiness-20261013';
 import {createTaskRegister} from './task-register.mjs?v=carry-20261219';
@@ -219,7 +219,7 @@ function reveal(item) {
   }
   board.showCalendar(false);
   if (typeof board.setWorkstream === 'function') board.setWorkstream(item.workstream || 'all');
-  board.view = taskSection(item);
+  board.view = board.sectionFor(item);
   board.openCards.add(item.id); board.expanded = true; board.renderItems();
   board.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
@@ -306,7 +306,7 @@ async function refreshScheduledWork() {
   await bringRecordedWork({closedOnly: true});
   const counts = {ready: 0, upcoming: 0, waiting: 0};
   for (const item of board.inbox.items.filter(item => item.origin?.wing === wing && item.forecast?.active)) {
-    const section = taskSection(item, context.date);
+    const section = board.sectionFor(item, context.date);
     if (Object.hasOwn(counts, section)) counts[section]++;
   }
   forecastCount.textContent = `${context.roleLabel ? context.roleLabel + ' · ' : ''}As at ${context.date} · ${counts.ready} to review now · ${counts.upcoming} coming up · ${counts.waiting} waiting. Finished or removed tasks stay off this list.`;

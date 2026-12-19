@@ -624,7 +624,8 @@
     const items = [];
     // An untouched duty may have only a planning marker when the week,
     // term or year rolls over. Keep its original occurrence accessible.
-    const otherKeys = [...reviewedKeys(), ...Object.keys(state.carryForward || {})];
+    const otherKeys = [...reviewedKeys(), ...Object.keys(state.carryForward || {}),
+      ...(available ? window.WWHS_CARRY?.savedTasKeys() || [] : [])];
     const sourceGaps = {
       "critical-gap": "The current source or local process still needs confirmation.",
       "verify-live": "Confirm the current owner-system instruction and applicability.",
@@ -793,7 +794,7 @@
     if (taskDialog.open) taskDialog.close();
     if (task) history.replaceState(null, "", `#${areaMeta[task.area]?.route || "today"}`);
     render();
-    if (task && savedKey) openSavedTask(task, savedKey);
+    if (task && savedKey && savedKey !== recordKey(task)) openSavedTask(task, savedKey);
     else if (task) openTask(task.id);
     else if (currentRoute() === "today" && params.has("weekly")) revealWeeklyScan(params);
     else document.getElementById("main-content")?.focus({ preventScroll: true });
@@ -1264,6 +1265,8 @@
         </div></details>
       </div>`;
 
+    const hub = data.systems.find(system => system.id === "program-register");
+    window.WWHS_PLANNING?.install("tas", task, taskDialogContent, hub && currentSystemUrl(hub));
     taskDialog.showModal();
   }
 
@@ -1552,7 +1555,7 @@
       const task = data.tasks.find(item => item.id === taskId);
       if (task) {
         const savedKey = params.get("record");
-        if (savedKey) openSavedTask(task, savedKey);
+        if (savedKey && savedKey !== recordKey(task)) openSavedTask(task, savedKey);
         else openTask(task.id);
       } else return false;
       lastTaskTrigger = link;

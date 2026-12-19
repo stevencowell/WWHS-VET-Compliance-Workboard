@@ -122,13 +122,16 @@ test('audit steps have stable row identities and copied procedure metadata resol
   }
 });
 test('daily reminders exclude published public holidays and staff-only development days',()=>{
-  const dates=new Set(scheduled.filter(item=>item.recurrence==='daily-grouped-by-week').flatMap(item=>Array.from(item.dailyCheckDates)));
+  const dates=new Set(scheduled.filter(item=>item.recurrence==='daily-grouped-by-week').flatMap(item=>Array.from(item.studentDates)));
   assert.equal(dates.size,191);
   for(const holiday of ['2027-03-26','2027-03-29','2027-06-14'])assert.ok(!dates.has(holiday),holiday+' public holiday omitted');
-  for(const staffDay of ['2027-01-28','2027-01-29','2027-02-01','2027-02-02','2027-04-27','2027-04-28','2027-07-19','2027-10-11'])assert.ok(!dates.has(staffDay),staffDay+' has no student-term checklist');
+  for(const staffDay of ['2027-01-28','2027-01-29','2027-02-01','2027-02-02','2027-04-27','2027-04-28','2027-07-19','2027-12-20'])assert.ok(!dates.has(staffDay),staffDay+' has no student-term checklist');
   assert.ok(dates.has('2027-08-02'),'the August bank holiday is not a school public holiday');
-  assert.ok(dates.has('2027-12-20'),'20 December is the published last student day');
-  assert.equal(board.operatingCycle2027.calendar.checkedOn,'2026-09-24');
+  assert.ok(dates.has('2027-10-11') && dates.has('2027-12-17'));
+  assert.equal(task('2027-t4-attendance').dueDate,'2027-12-17');
+  assert.equal(task('2027-t4-attendance').deadlineState,'local-planning');
+  assert.match(task('2027-t4-w11-daily-updates').timing,/staff development/);
+  assert.equal(board.operatingCycle2027.calendar.checkedOn,'2026-12-19');
   assert.match(board.operatingCycle2027.calendar.dailyCheckBasis,/staff-only days and local variations/);
 });
 
@@ -151,7 +154,7 @@ test('intended competency entry is not blocked by completed assessment and retai
 test('the March external-entry deadline applies to TAFE NSW only while the canonical duty stays broad',()=>{
   const scheduledEntry=task('2027-w02-external');
   assert.match(scheduledEntry.title,/TAFE NSW outside-school/);
-  assert.match(scheduledEntry.officialDeadline.appliesTo,/TAFE NSW \(RTO 98201\).*only/);
+  assert.match(scheduledEntry.officialDeadline.appliesTo,/TAFE NSW \(outside-school code 98201\).*EVET Funded or SBAT only/);
   assert.match(scheduledEntry.applicability.conditions,/Other external providers follow their current instructions and deadlines/);
   assert.match(scheduledEntry.timing,/TAFE NSW action only/);
   assert.match(task('t1-02-external-vet-entries').trigger,/TAFE, Virtual VET or other externally delivered/);

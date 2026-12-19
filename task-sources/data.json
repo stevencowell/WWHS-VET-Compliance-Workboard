@@ -35,7 +35,7 @@
       ],
       "sourceCount": 4,
       "checkWhen": "Weekly notices; monthly new-edition checks; before each submission",
-      "action": "Use the published September 2026 edition of the 2027 timetable. Check weekly notices and any replacement edition before an official action; retain 2026 sources for their historical context.",
+      "action": "Use the 27 October 2026 revision of the 2027 timetable. Check weekly notices and any replacement edition before an official action; retain 2026 sources for their historical context.",
       "scheduleBasis": "Suggested checks, not official release dates"
     },
     {
@@ -221,13 +221,14 @@
     {
       "topic": "2027 NESA Timetable of Actions",
       "sourceId": "NESA-TOA-2027-SEP",
-      "status": "Published 21 September 2026; VET deadlines checked 24 September 2026",
+      "status": "Updated 27 October 2026. VET deadlines checked 19 December 2026.",
       "pinpoint": "Detailed TOA sheet; exact cohort/action and conditions matter."
     },
     {
       "topic": "NSW 2027 student terms and school development days",
       "sourceId": "PUBLIC-DOE-CALENDAR-2027",
-      "status": "Available"
+      "status": "Eastern Division planning dates",
+      "applicability": "Wagga Wagga High School is outside the Western late-start list. Confirm the WWHS timetable and local variations. Term 4 students attend 11 October to 17 December. Staff development is 20 December."
     },
     {
       "topic": "2027 HSC entry window",
@@ -257,46 +258,60 @@
       "applicability": "Standing rule checked now; verify again before the year's entry process."
     },
     {
-      "topic": "TAFE RTO 98201 external entries and Year 11 AMOW certification",
+      "topic": "TAFE NSW outside-school entry · Years 10–12",
       "sourceId": "NESA-TOA-2027-SEP",
       "date": "2027-03-17",
-      "pinpoint": "Detailed TOA Rows 15-18",
-      "applicability": "Only the named cohort/action; authorised staff must check current instructions and later amendments."
+      "pinpoint": "Detailed TOA rows 16–18",
+      "applicability": "Use outside-school code 98201 when TAFE NSW delivers EVET Funded or SBAT. Check other providers separately."
     },
     {
-      "topic": "School VET USIs, according to sector RTO guidelines",
+      "topic": "Year 11 AMOW certification",
+      "sourceId": "NESA-TOA-2027-SEP",
+      "date": "2027-03-17",
+      "pinpoint": "Detailed TOA row 19",
+      "applicability": "Separate Year 11 certification. Check who handles this action at school."
+    },
+    {
+      "topic": "School-delivered VET USIs · Years 10–12",
       "sourceId": "NESA-TOA-2027-SEP",
       "date": "2027-04-02",
-      "pinpoint": "Detailed TOA Rows 22-24",
-      "applicability": "Only the named cohort/action; authorised staff must check current instructions and later amendments."
+      "pinpoint": "Detailed TOA rows 23–25",
+      "applicability": "Use Schools Online or RTOs Online under sector RTO instructions. External RTOs using RTOs Online follow the deadline published there."
     },
     {
       "topic": "RTO/qualification selection, SBAT fields and intended competencies",
       "sourceId": "NESA-TOA-2027-SEP",
       "date": "2027-05-13",
-      "pinpoint": "Detailed TOA Rows 43-50",
-      "applicability": "Only the named cohort/action; authorised staff must check current instructions and later amendments."
+      "pinpoint": "Detailed TOA rows 44–46, 47–48 and 49–51",
+      "applicability": "RTO and qualification selection excludes TAFE NSW. Check the separate SBAT and intended competency requirements for the relevant years."
     },
     {
       "topic": "HSC VET examination estimates",
       "sourceId": "NESA-TOA-2027-SEP",
       "date": "2027-09-17",
-      "pinpoint": "Detailed TOA Row 93",
-      "applicability": "Only the named cohort/action; authorised staff must check current instructions and later amendments."
+      "pinpoint": "Detailed TOA row 94",
+      "applicability": "Year 12 students intending to sit the corresponding HSC VET exam."
     },
     {
       "topic": "Year 11 final competencies and placement hours",
       "sourceId": "NESA-TOA-2027-SEP",
       "date": "2027-10-22",
-      "pinpoint": "Detailed TOA Rows 127-128",
+      "pinpoint": "Detailed TOA rows 128–129",
       "applicability": "Only the named cohort/action; authorised staff must check current instructions and later amendments."
     },
     {
       "topic": "Year 12/Year 10 final competencies and Year 12 placement hours",
       "sourceId": "NESA-TOA-2027-SEP",
       "date": "2027-11-19",
-      "pinpoint": "Detailed TOA Rows 152-154",
+      "pinpoint": "Detailed TOA rows 153–155",
       "applicability": "Only the named cohort/action; authorised staff must check current instructions and later amendments."
+    },
+    {
+      "topic": "Year 9 work experience · White Card or First Aid",
+      "sourceId": "NESA-TOA-2027-SEP",
+      "date": "2027-11-19",
+      "pinpoint": "Detailed TOA row 27",
+      "applicability": "Only for applicable Year 9 work experience competency entries. Recheck sector requirements."
     }
   ],
   "rows": [
@@ -385,9 +400,9 @@
         },
         {
           "id": "NESA-TOA-2027-SEP",
-          "title": "2027 NESA Timetable of Actions - September 2026 edition",
+          "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
           "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-          "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+          "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
           "linkKind": "page"
         }
       ],
@@ -486,9 +501,9 @@
         },
         {
           "id": "NESA-TOA-2027-SEP",
-          "title": "2027 NESA Timetable of Actions - September 2026 edition",
+          "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
           "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-          "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+          "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
           "linkKind": "page"
         },
         {
@@ -1203,9 +1218,9 @@
       ],
       "provenanceStatus": "specific-citation",
       "sourceBasis": "17 March applies to entering TAFE NSW as an outside school for funded EVET/SBAT arrangements. School administration audit checked 24 September 2026: SBAT TVET and EVET cross-check.",
-      "sourceGap": "This broad duty covers external providers. The 2027 TAFE occurrence and its 17 March deadline apply only to TAFE NSW RTO 98201 outside-school entries; obtain the current provider/EVET instructions and applicable dates for other arrangements.",
+      "sourceGap": "This broad duty covers external providers. The 2027 TAFE occurrence and its 17 March deadline apply only to TAFE NSW outside-school entries (code 98201) for EVET Funded or SBAT; obtain the current provider/EVET instructions and applicable dates for other arrangements.",
       "nextYearCheck": "Open the NESA Timetable of Actions. Use the latest 2027 edition to record the task, student group, opening date and deadline.",
-      "checkWhen": "During planning, before Term 1 and after replacement notices. The September 2026 edition of the 2027 timetable is available.",
+      "checkWhen": "During planning, before Term 1 and after replacement notices. The 27 October 2026 revision of the 2027 timetable is available.",
       "evidenceRefs": [
         {
           "id": "NESA-TOA-2026-MAY",
@@ -1884,9 +1899,9 @@
         },
         {
           "id": "NESA-TOA-2027-SEP",
-          "title": "2027 NESA Timetable of Actions - September 2026 edition",
+          "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
           "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-          "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+          "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
           "linkKind": "page"
         },
         {
@@ -2635,9 +2650,9 @@
         },
         {
           "id": "NESA-TOA-2027-SEP",
-          "title": "2027 NESA Timetable of Actions - September 2026 edition",
+          "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
           "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-          "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+          "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
           "linkKind": "page"
         },
         {
@@ -3335,9 +3350,9 @@
         },
         {
           "id": "NESA-TOA-2027-SEP",
-          "title": "2027 NESA Timetable of Actions - September 2026 edition",
+          "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
           "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-          "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+          "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
           "linkKind": "page"
         }
       ],
@@ -3416,9 +3431,9 @@
         },
         {
           "id": "NESA-TOA-2027-SEP",
-          "title": "2027 NESA Timetable of Actions - September 2026 edition",
+          "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
           "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-          "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+          "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
           "linkKind": "page"
         }
       ],
@@ -6203,9 +6218,9 @@
         },
         {
           "id": "NESA-TOA-2027-SEP",
-          "title": "2027 NESA Timetable of Actions - September 2026 edition",
+          "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
           "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-          "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+          "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
           "linkKind": "page"
         }
       ],
@@ -11700,15 +11715,15 @@
     },
     {
       "id": "NESA-TOA-2027-SEP",
-      "title": "2027 NESA Timetable of Actions - September 2026 edition",
+      "title": "2027 NESA Timetable of Actions · 27 October 2026 edition",
       "owner": "NESA",
       "access": "public",
       "url": "https://www.nsw.gov.au/education-and-training/nesa/key-dates/timetable-of-actions/2027",
-      "verified": "2026-09-24",
-      "note": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+      "verified": "2026-12-19",
+      "note": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
       "group": "01 NESA dates and notices",
       "countingUnit": "Named document, rule, calendar or source record",
-      "verification": "Published 21 September 2026. Exact VET deadlines checked against the Detailed TOA sheet. Recheck for amendments before submission; local planning windows are not official deadlines.",
+      "verification": "Detailed TOA updated 27 October 2026. Recheck amendments and the exact action. Confirm the school timetable and actual submission separately.",
       "verifiedOn": "2026-09-24",
       "status2027": "Published and checked; confirm amendments before acting.",
       "linkKind": "page",

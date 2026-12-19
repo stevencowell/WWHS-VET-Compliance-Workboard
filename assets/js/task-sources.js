@@ -48,7 +48,8 @@
     }
     const unique=new Map();
     for(const ref of refs){
-      const key=`${ref.id}:${ref.url}`;
+      // A current and a historical alias can resolve to the same page.
+      const key=future && ref.url ? ref.url : `${ref.id}:${ref.url}`;
       const previous=unique.get(key);
       if(!previous){unique.set(key,{...ref});continue;}
       for(const field of ['locator','relationship']){
