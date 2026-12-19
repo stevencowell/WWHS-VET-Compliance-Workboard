@@ -1,6 +1,6 @@
 // Backup reminder: a digest-only safety receipt never changes shared progress.
-import {KEYS, DATA_KEYS, metadataKey, scopeSnapshot, snapshot} from './team-handover-core.mjs?v=tas-staff-readiness-20261013';
-import {hydrateTeamMetadata} from './team-handover-payloads.mjs?v=tas-staff-readiness-20261013';
+import {KEYS, DATA_KEYS, metadataKey, scopeSnapshot, snapshot} from './team-handover-core.mjs?v=carry-20261219';
+import {hydrateTeamMetadata} from './team-handover-payloads.mjs?v=carry-20261219';
 import {createWorkspaceNavigationAllowance} from './workspace-navigation.mjs?v=workspace-navigation-2';
 export {isWorkboardDestination} from './workspace-navigation.mjs?v=workspace-navigation-2';
 

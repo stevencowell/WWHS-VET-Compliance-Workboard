@@ -82,9 +82,10 @@ test('preparation help exposes additions without inferring completed checks or r
   }
 });
 
-test('shared entry points use the staff-readiness cache version and expose the visible qualification',()=>{
+test('shared entry points use current staff-readiness and backup versions and expose the visible qualification',()=>{
   for(const file of ['index.html','head-teacher-tas/index.html','morning-launchpad/index.html','task-sources/index.html','team-handover/index.html','finance/index.html','assets/js/workspace.mjs','assets/js/task-help.mjs','task-sources/app.mjs']){
-    assert.match(read(file),/v=tas-staff-readiness-20261013/);assert.doesNotMatch(read(file),/v=tas-c16-planning-20261013/);
+    const version=['team-handover/index.html','finance/index.html'].includes(file)?/v=carry-20261219/:/v=tas-staff-readiness-20261013/;
+    assert.match(read(file),version);assert.doesNotMatch(read(file),/v=tas-c16-planning-20261013/);
   }
   assert.match(read('assets/js/task-register.mjs'),/if\(item\.guidanceUpdate\)front\.append/);
   assert.match(read('head-teacher-tas/index.html'),/guidance-destinations\.js\?v=tas-staff-readiness-20261013/);

@@ -32,6 +32,7 @@ export function registerShowsEarlyCompletion(item, today) {
 export function matchesRegisterView(item, view, today) {
   const date = registerDate(item), kind = item.schedule?.kind;
   if (['core','scheduled','event'].includes(view)) return registerEntryKind(item) === view;
+  if (view === 'carried') return !!item.carryYear && !item.reviewComplete;
   if (view === 'open') return !item.reviewComplete && !item.procedureOnly;
   if (view === 'past') return !item.reviewComplete && !item.procedureOnly && ((date && date < today) || item.historyOnly || /^\d{4}$/.test(item.year) && Number(item.year) < Number(today.slice(0, 4)));
   if (view === 'focus') return item.inFocus && !item.reviewComplete;
@@ -51,7 +52,7 @@ const node = (tag, text, attrs = {}) => {
 };
 const sydneyToday = () => new Intl.DateTimeFormat('en-CA', {timeZone:'Australia/Sydney'}).format(new Date());
 const button = (text, action) => { const result = node('button', text, {type:'button'}); result.addEventListener('click', action); return result; };
-const views = {all:'All entries',core:'Main duties',scheduled:'Scheduled tasks',event:'Saved events',reference:'How-to guides',open:'Not yet complete',past:'Past dates to check',focus:'Current task list',later:'Later dates',recurring:'Repeating duties',trigger:'As needed / no date set',gaps:'Needs checking',complete:'Completed'};
+const views = {all:'All entries',core:'Main duties',scheduled:'Scheduled tasks',event:'Saved events',reference:'How-to guides',open:'Not yet complete',carried:'Carried forward',past:'Past dates to check',focus:'Current task list',later:'Later dates',recurring:'Repeating duties',trigger:'As needed / no date set',gaps:'Needs checking',complete:'Completed'};
 
 export function createTaskRegister({wing, label, getAdapter, getSavedItems = () => []}) {
   const panel = node('details', undefined, {class:'workspace-register'});
@@ -62,6 +63,9 @@ export function createTaskRegister({wing, label, getAdapter, getSavedItems = () 
   panel.append(summary);
   const body = node('section', undefined, {'aria-label':`All ${label} tasks`});
   body.append(node('h2', `All ${label} tasks`), node('p', 'Past, current and upcoming tasks. Check past dates against your records—the work may already be done.'));
+  const carry = window.WWHS_CARRY;
+  const carryShortcuts = node('div', undefined, {class:'carry-shortcuts'});
+  body.append(carryShortcuts);
   const sourceNote = node('p', '', {class:'register-source'});
   const coverage = node('details', undefined, {class:'register-coverage'});
   coverage.append(node('summary', 'What still needs checking'));
@@ -130,25 +134,58 @@ export function createTaskRegister({wing, label, getAdapter, getSavedItems = () 
   const reload = button('Reload review ticks',()=>{load();render();if(!blocked)message.textContent='Review ticks reloaded.';}); backup.append(reload);
   function getItems() {
     const saved = getSavedItems();
-    return snapshot.items.filter(item => matchesRegisterYear(item, year.value) && (area.value === 'all' || item.area === area.value)).map(item => {
-      const reviewYear = item.year === 'ongoing' ? (year.value === 'all' ? snapshot.currentYear : Number(year.value)) : Number(item.year);
+    const items = [], targets = new Map();
+    function project(item, reviewYear) {
       const key = reviewKey(wing,item,reviewYear), tick=review.records[key];
       const appliesToYear=item.year !== 'ongoing' || reviewYear === snapshot.currentYear;
       const personalDone=appliesToYear&&!!item.recordKey&&saved.some(task=>task.origin?.wing===wing&&task.origin.recordKey===item.recordKey&&task.status==='done'&&globalThis.WWHS_TASK_REVIEW.reviewMatches({requirementsKey:task.completedRequirementsKey},item.requirementsInfo));
       const schedule=appliesToYear?item.schedule:{kind:item.schedule?.kind||'undated',label:`Repeating duty — ${reviewYear} dates are not loaded. Open the task to check when it is needed.`};
       const signedOff = globalThis.WWHS_TASK_REVIEW.resolve(review.records,wing,item.recordKey || item.id,reviewYear,sydneyToday(),registerDate({schedule}),item.requirementsInfo);
       return {...item,schedule,statusAppliesToYear:appliesToYear,inFocus:appliesToYear&&item.inFocus,reviewYear,key,tick:signedOff?tick:undefined,sourceComplete:appliesToYear&&item.complete&&!item.externallyReviewed,personalDone,reviewComplete:!!signedOff || appliesToYear&&item.complete || personalDone};
-    });
+    }
+    // A carried entry is a view of the original. Its review key, dates,
+    // route and notes belong to its source year, even in next year's list.
+    for (const item of snapshot.items) {
+      const source = carry.sourceYear(item, snapshot.currentYear);
+      const target = snapshot.carryForward?.[item.recordKey];
+      const carried = target && project(item, source);
+      if (carried && carry.eligible(carried)) targets.set(target, (targets.get(target) || 0) + 1);
+      if (area.value !== 'all' && item.area !== area.value) continue;
+      const reviewYear = item.year === 'ongoing' ? (year.value === 'all' ? snapshot.currentYear : Number(year.value)) : Number(item.year);
+      const normal = matchesRegisterYear(item, year.value);
+      if (normal) {
+        const row = project(item, reviewYear);
+        if (reviewYear === source && carry.eligible(row)) {
+          row.canCarry = true;
+          row.carryYear = target;
+        }
+        items.push(row);
+      }
+      if (target && String(target) === year.value && (!normal || reviewYear !== source)) {
+        if (carry.eligible(carried)) items.push({...carried,canCarry:true,carryYear:target});
+      }
+    }
+    return {items, targets};
   }
   function render() {
     if (!snapshot) return;
-    const today=sydneyToday(), items=getItems(), query=search.value.trim().toLocaleLowerCase('en-AU');
+    const today=sydneyToday(), {items,targets}=getItems(), query=search.value.trim().toLocaleLowerCase('en-AU');
     const filtered=items.filter(item=>matchesRegisterView(item,view.value,today)&&(!query||[item.title,item.area,item.owner,item.schedule?.label,...(item.gaps||[])].join(' ').toLocaleLowerCase('en-AU').includes(query)));
     for (const option of view.options) option.textContent=`${views[option.value]} (${items.filter(item=>matchesRegisterView(item,option.value,today)).length})`;
     counts.textContent=`Showing ${filtered.length} of ${items.length} entries for ${year.value==='all'?'all listed years':year.value}. ${snapshot.roleLabel || ''}${snapshot.roleLabel?'.':''}`;
     breakdown.textContent=`This selection: ${registerEntrySummary(items) || 'no entries'}.`;
     const datedYearLoaded=snapshot.items.some(item=>item.year===year.value&&registerDate(item));
-    reviewNote.textContent=`${year.value!=='all'&&!datedYearLoaded?'Dates are not loaded for this year; only the listed duties appear. ':''}Tick Reviewed complete when the task and its checklist are finished. You can tick future work off early. Untick to undo.`;
+    reviewNote.textContent=`${year.value!=='all'&&!datedYearLoaded?'Dates are not loaded for this year; only the listed duties appear. ':''}Carry forward keeps unfinished work open in the following year. Tick Reviewed complete only when the task and its checklist are finished. Untick to undo.`;
+    carryShortcuts.replaceChildren();
+    const total = [...targets.values()].reduce((sum,n)=>sum+n,0);
+    summary.querySelector('.register-summary-label').textContent =
+      `All ${label} tasks · all dates${total ? ` · ${total} carried forward` : ''}`;
+    for (const [target, count] of [...targets].sort()) {
+      carryShortcuts.append(button(`Carried forward to ${target} (${count})`, () => {
+        year.value=String(target); area.value='all'; view.value='carried'; search.value=''; render();
+        view.focus({preventScroll:true});
+      }));
+    }
     list.replaceChildren();
     if (!filtered.length) list.append(node('p','No entries match these filters. Try All entries or All listed years.'));
     for (const item of filtered) {
@@ -156,7 +193,7 @@ export function createTaskRegister({wing, label, getAdapter, getSavedItems = () 
       const main=node('div',undefined,{class:'register-row-main'});
       const clarity=item.clarity||{}, disclosure=node('details',undefined,{class:'task-clarity-disclosure',name:`register-task-${wing}`});
       const front=node('summary');
-      front.append(node('p',[item.year==='ongoing'?'Ongoing':item.year,item.area,clarity.kindLabel].filter(Boolean).join(' · '),{class:'task-clarity-meta'}),node('h3',clarity.title||item.title));
+      front.append(node('p',[item.year==='ongoing'?`Ongoing · ${item.reviewYear}`:item.year,item.area,clarity.kindLabel].filter(Boolean).join(' · '),{class:'task-clarity-meta'}),node('h3',clarity.title||item.title));
       if(clarity.purpose)front.append(node('p',clarity.purpose,{class:'task-clarity-purpose'}));
       if(item.guidanceUpdate)front.append(node('p',item.guidanceUpdate,{class:'task-clarity-warning guidance-update'}));
       const shortDate=value=>new Date(`${value}T12:00:00`).toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'});
@@ -173,6 +210,10 @@ export function createTaskRegister({wing, label, getAdapter, getSavedItems = () 
       reference.append(node('p',[item.year==='ongoing'?`Ongoing duty · review ${item.reviewYear}`:item.year,entryLabels[registerEntryKind(item)][0],item.area,item.owner].filter(Boolean).join(' · '),{class:'register-meta'}));
       reference.append(node('p',item.schedule?.label || 'Timing needs checking',{class:'register-timing'}));
       body.append(reference);disclosure.append(front,body);main.append(disclosure);
+      if(item.carryYear) {
+        row.classList.add('is-carried');
+        main.append(node('span',`Carried forward · ${item.reviewYear} → ${item.carryYear} · Still open`,{class:'carry-badge'}));
+      }
       if(item.planningLabel)main.append(node('span',item.planningLabel,{class:'register-review-status'}));
       const reviewStatus=registerReviewStatus(item);
       if(reviewStatus)main.append(node('span',`Under review · ${reviewStatus}`,{class:'register-review-status'}));
@@ -199,7 +240,14 @@ export function createTaskRegister({wing, label, getAdapter, getSavedItems = () 
         });
         main.append(remove);
       }
-      row.append(main,control);list.append(row);
+      const actions = node('div',undefined,{class:'register-actions'});
+      actions.append(control);
+      if(item.canCarry){
+        const action = carry.control(item.recordKey, item.reviewYear, item.carryYear, item.title);
+        action.querySelector('button').disabled = blocked;
+        actions.append(action);
+      }
+      row.append(main,actions);list.append(row);
     }
   }
   function refresh() {
@@ -207,7 +255,7 @@ export function createTaskRegister({wing, label, getAdapter, getSavedItems = () 
       const adapter=getAdapter();if(!adapter?.getTaskRegister)return;
       snapshot=adapter.getTaskRegister();
       const oldYear=year.value;
-      const years=[...new Set([String(snapshot.currentYear),String(snapshot.currentYear+1),...snapshot.items.map(item=>item.year).filter(value=>/^\d{4}$/.test(value))])].sort();
+      const years=[...new Set([String(snapshot.currentYear),String(snapshot.currentYear+1),...Object.values(snapshot.carryForward || {}).map(String),...snapshot.items.map(item=>item.year).filter(value=>/^\d{4}$/.test(value))])].sort();
       year.replaceChildren(...years.map(value=>node('option',value,{value})),node('option','All listed years',{value:'all'}));
       year.value=oldYear && (oldYear==='all'||years.includes(oldYear))?oldYear:String(snapshot.currentYear);
       const oldArea=area.value, areas=[...new Set(snapshot.items.map(item=>item.area).filter(Boolean))];
@@ -221,6 +269,15 @@ export function createTaskRegister({wing, label, getAdapter, getSavedItems = () 
   }
   for(const control of [year,area,view])control.addEventListener('change',render);
   search.addEventListener('input',render);
+  window.addEventListener('wwhs:carry-updated', ({detail}) => {
+    const focused = panel.contains(document.activeElement);
+    refresh();
+    message.textContent = detail.message;
+    if (focused) {
+      const replacement = [...list.querySelectorAll('button[data-carry-key]')].find(button => button.dataset.carryKey === detail.key);
+      (replacement || view).focus({preventScroll:true});
+    }
+  });
   panel.addEventListener('toggle',()=>{if(panel.open)refresh();});
   window.addEventListener('storage',event=>{if(event.key===REVIEW_KEY||event.key===null){load();render();}});
   load();refresh();

@@ -25,8 +25,8 @@
   function operational(key,value,scope) {
     const state=typeof value==='string'?JSON.parse(value):value||{};
     if(key===VET&&scope==='tas'||key===TAS&&scope==='vet')return null;
-    if(key===VET)return {records:state.records||{},assignments:state.assignments||{},gaps:state.gaps||{},eventOccurrences:state.eventOccurrences||[]};
-    if(key===TAS)return {records:state.records||{},weekly:state.weekly||{},eventOccurrences:state.eventOccurrences||{},scheduleOverrides:state.scheduleOverrides||{}};
+    if(key===VET)return {records:state.records||{},assignments:state.assignments||{},gaps:state.gaps||{},eventOccurrences:state.eventOccurrences||[],carryForward:state.carryForward||{}};
+    if(key===TAS)return {records:state.records||{},weekly:state.weekly||{},eventOccurrences:state.eventOccurrences||{},scheduleOverrides:state.scheduleOverrides||{},carryForward:state.carryForward||{}};
     if(key===REVIEW)return Object.fromEntries(Object.entries(state.records||{}).filter(([id])=>!scope||id.startsWith(`${scope}:`)));
     if(key===INBOX)return {items:(state.items||[]).filter(item=>isTeamItem(item)&&(!scope||item.origin.wing===scope)).map(item=>{
       const shared=Object.fromEntries(fields.map(field=>[field,item[field]]));

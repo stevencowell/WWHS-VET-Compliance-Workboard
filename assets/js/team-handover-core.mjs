@@ -94,9 +94,18 @@ function record(value,wing,strict){
   }
   return result;
 }
+// A task can be carried before any progress record exists. Keep the exact
+// occurrence key and omit empty maps so old snapshots still compare equal.
+function carryFields(value){
+  const carryForward=map(field(value,'carryForward',{}),year=>{
+    if(!Number.isInteger(year)||year<2001||year>9999)fail('Invalid carry forward year.');
+    return year;
+  },'carry forward tasks');
+  return Object.keys(carryForward).length?{carryForward}:{};
+}
 function vetData(value,{strict=false}={}){
   if(!object(value)||value.schemaVersion!==3)fail('This VET backup format is not supported. Nothing has been replaced.');
-  if(strict)keys(value,['schemaVersion',...VET_FIELDS],'VET handover');
+  if(strict)keys(value,['schemaVersion',...VET_FIELDS,'carryForward'],'VET handover');
   if(strict&&VET_FIELDS.some(key=>!own(value,key)))fail('The VET handover is incomplete.');
   const records=map(field(value,'records',{}),item=>record(item,'vet',strict),'VET records');
   const assignments=map(field(value,'assignments',{}),role=>enumValue(role,WORK_ROLES,'assigned role'),'VET assignments');
@@ -126,11 +135,11 @@ function vetData(value,{strict=false}={}){
     timestamp(result.createdAt,'event start',{empty:false});return result;
   });
   if(new Set(eventOccurrences.map(item=>item.id)).size!==eventOccurrences.length)fail('Duplicate VET event occurrence.');
-  return {schemaVersion:3,records,assignments,gaps,eventOccurrences};
+  return {schemaVersion:3,records,assignments,gaps,eventOccurrences,...carryFields(value)};
 }
 function tasData(value,{strict=false}={}){
   if(!object(value)||value.schemaVersion!==2)fail('This TAS backup format is not supported. Nothing has been replaced.');
-  if(strict)keys(value,['schemaVersion',...TAS_FIELDS],'TAS handover');
+  if(strict)keys(value,['schemaVersion',...TAS_FIELDS,'carryForward'],'TAS handover');
   if(strict&&TAS_FIELDS.some(key=>!own(value,key)))fail('The TAS handover is incomplete.');
   const records=map(field(value,'records',{}),item=>record(item,'tas',strict),'TAS records');
   const weekly=map(field(value,'weekly',{}),(item,key)=>{if(!key||!validDate(key))fail('Invalid weekly review date.');return checks(item);},'weekly reviews');
@@ -154,7 +163,7 @@ function tasData(value,{strict=false}={}){
     if(own(result,'updatedAt'))timestamp(result.updatedAt,'planning update');
     return result;
   },'TAS planning dates');
-  return {schemaVersion:2,records,weekly,eventOccurrences,scheduleOverrides};
+  return {schemaVersion:2,records,weekly,eventOccurrences,scheduleOverrides,...carryFields(value)};
 }
 function reviewData(value,{strict=false}={}){
   if(!object(value)||value.version!==1)fail('This completion-tick format is not supported. Nothing has been replaced.');
@@ -331,9 +340,12 @@ export function buildImportPlan(storage,input,{lastFile=null,firstConnection=fal
   const vet=parseSaved(before[KEYS.vet],{schemaVersion:3},'VET progress'),tas=parseSaved(before[KEYS.tas],{schemaVersion:2},'TAS progress');
   const inbox=reconcileInbox(before[KEYS.inbox],data.inbox,createId,scope);
   const reviews=scope?{version:1,records:{...Object.fromEntries(Object.entries(beforeSnapshot.review.records).filter(([key])=>!key.startsWith(`${scope}:`))),...data.review.records}}:data.review;
+  // Missing carryForward in an older backup means no markers in that area.
+  // Keep local preferences, never merge newer markers into restored progress.
+  const restoreBoard=({carryForward,...local},incoming)=>JSON.stringify({...local,...incoming});
   const after={
-    [KEYS.vet]:scope==='tas'?before[KEYS.vet]:JSON.stringify({...vet,...data.vet}),
-    [KEYS.tas]:scope==='vet'?before[KEYS.tas]:JSON.stringify({...tas,...data.tas}),
+    [KEYS.vet]:scope==='tas'?before[KEYS.vet]:restoreBoard(vet,data.vet),
+    [KEYS.tas]:scope==='vet'?before[KEYS.tas]:restoreBoard(tas,data.tas),
     [KEYS.review]:JSON.stringify(reviews),
     [KEYS.inbox]:inbox.raw
   };

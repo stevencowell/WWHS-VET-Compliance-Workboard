@@ -252,6 +252,7 @@
       term1Mode: ["guided", "full"].includes(input.term1Mode) ? input.term1Mode : "guided",
       selectedTerm1Week: Number.isInteger(Number(input.selectedTerm1Week)) && Number(input.selectedTerm1Week) >= 0 && Number(input.selectedTerm1Week) <= 10 ? Number(input.selectedTerm1Week) : 0,
       links: Object.fromEntries(Object.entries(safeObject(deviceLinks === undefined ? savedLinks : deviceLinks)).map(([id, url]) => [boundedString(id, 80), safeUrl(url)]).filter(([id, url]) => url && data.systems.some(system => system.id === id))),
+      ...(input.carryForward !== undefined ? { carryForward: window.WWHS_CARRY.read(input.carryForward) } : {}),
       eventOccurrences, records: sanitiseRecords(input.records), assignments: sanitiseAssignments(input.assignments),
       weekly: {}, gaps: sanitiseGaps(input.gaps), resetArmed: false,
       lastBackup: safeTimestamp(input.lastBackup)
@@ -580,6 +581,9 @@
     // Read the complete definition set without creating reminders or saving a
     // route, occurrence or progress record. Templates are visible procedures.
     const forecast = getForecast({ refreshDate: false });
+    // A later year can lack a published schedule while saved work is readable.
+    let progressAvailable = false;
+    try { progressAvailable = storageReadable && browserStorage().getItem(data.config.storageKey) === loadedStorageRaw; } catch {}
     const focused = new Map(forecast.entries.map(entry => [entry.taskId, entry.forecast]));
     const definitions = [...allTasks, ...eventTemplates];
     const coverageNotes = [
@@ -629,12 +633,12 @@
         requirementsInfo: window.WWHS_TASK_REVIEW.requirementsInfo(task), requirementsReview: Boolean(updatedRequirements),
         route: "#task/" + encodeURIComponent(task.id),
         area: template ? "Event procedure" : task.term ? `Term ${task.term}` : phaseMeta[task.phase]?.short || "Annual setup",
-        owner: assignedRole(task), status: template ? "Procedure - start when needed" : review ? "Task complete · reviewed" : statusMeta[getStatus(task)]?.label || "Not started", progressAvailable: forecast.context.mode !== "unavailable",
+        owner: assignedRole(task), status: template ? "Procedure - start when needed" : review ? "Task complete · reviewed" : statusMeta[getStatus(task)]?.label || "Not started", progressAvailable,
         complete, externallyReviewed: Boolean(review), reviewedOn: review?.reviewedOn || "", historyOnly: task.historyOnly === true, procedureOnly, entryKind,
         schedule, inFocus: focused.has(task.id), focusReason, sourceIds: [...(task.sourceIds || [])], gaps
       };
     });
-    return { wing: "vet", currentYear: Number(localIsoDate(new Date()).slice(0, 4)), roleLabel: "All VET roles", sourceNote: `Saved 2026 reference: ${register.asAt}. Check the 2027 plan against current sources. Progress is saved in this browser.`, items, coverageNotes };
+    return { wing: "vet", carryForward: state.carryForward, currentYear: Number(localIsoDate(new Date()).slice(0, 4)), roleLabel: "All VET roles", sourceNote: `Saved 2026 reference: ${register.asAt}. Check the 2027 plan against current sources. Progress is saved in this browser.`, items, coverageNotes };
   }
   window.WWHS_WORKBOARD_ADAPTER = {
     wing: "vet",
@@ -648,6 +652,15 @@
     },
     getForecast,
     getTaskRegister,
+    carryControl,
+    carryNotice: toast,
+    saveCarryForward(targets) {
+      if (!storageIsCurrent()) return false;
+      loadedStorageRaw = window.WWHS_CARRY.write(data.config.storageKey, loadedStorageRaw, freshState, targets);
+      if (Object.keys(targets).length) state.carryForward = targets;
+      else delete state.carryForward;
+      return true;
+    },
     openTask: id => openTask(id)
   };
   function dependencyState(task) {
@@ -831,12 +844,18 @@
     return "";
   }
 
+  function carryControl(key) {
+    const task = taskById(key);
+    if (!window.WWHS_CARRY || !task || task.historyOnly || task.procedureOnly || isClosed(task)) return null;
+    return window.WWHS_CARRY.control(key, is2027Task(task) ? 2027 : 2026, state.carryForward?.[key], presentation(task).title);
+  }
+
   function taskCompletionActions(task) {
     if (externalReview(task)) return `<span class="task-complete-label">✓ Task complete · reviewed</span>`;
     if (!task || task.historyOnly || task.procedureOnly || ["verified", "not-applicable"].includes(getStatus(task))) return "";
     if (getStatus(task) === "completed") return `<span class="task-complete-label">✓ Task Complete</span>${completionUndo.get(task.id)?.after === getRecord(task.id) ? `<button class="button secondary compact" type="button" data-action="undo-complete-task" data-task-id="${esc(task.id)}" aria-label="Undo completion: ${esc(presentation(task).title)}">Undo</button>` : ""}`;
     const reason = completionBlockReason(task);
-    return `<button class="button compact complete-task-button" type="button" data-action="complete-task" data-task-id="${esc(task.id)}" aria-label="Task Complete: ${esc(presentation(task).title)}" title="${esc(reason || "Tick every action step and your source and result checks. Verification stays separate.")}" ${reason ? "disabled" : ""}>Task Complete</button>`;
+    return `${carryControl(task.id)?.outerHTML || ""}<button class="button compact complete-task-button" type="button" data-action="complete-task" data-task-id="${esc(task.id)}" aria-label="Task Complete: ${esc(presentation(task).title)}" title="${esc(reason || "Tick every action step and your source and result checks. Verification stays separate.")}" ${reason ? "disabled" : ""}>Task Complete</button>`;
   }
 
   function refreshTaskCompletion(task) {
@@ -1228,6 +1247,7 @@
         ${warnings.length ? `<aside class="task-clarity-warning">${warnings.map(text => `<p>${esc(text)}</p>`).join('')}</aside>` : ''}
         ${applicabilityLabel(task) !== 'required' && task.applicability?.conditions ? `<p class="task-clarity-applicability"><strong>Applies when:</strong> ${esc(task.applicability.conditions)}</p>` : ''}
         <section class="dialog-section task-clarity-steps"><h3>What to do</h3>${review ? `<p>The review covers all applicable steps. Untick Reviewed complete to restore the earlier checklist.</p>` : ""}<ol class="step-list">${clarity.steps.map((step, index) => `<li><label><input type="checkbox" data-task-step="${index}" data-task-id="${esc(task.id)}" ${record.stepChecks?.[index] ? "checked" : ""} ${review ? "disabled" : ""}><span class="step-number">${index + 1}</span><span>${esc(step)}</span></label>${stepGuidance(task, index)}</li>`).join("")}</ol></section>
+        ${carryControl(task.id)?.outerHTML || ""}
         ${completionForm(task, record)}
         <details class="task-clarity-reference"><summary>Sources &amp; responsibilities</summary><div>
           <div class="task-facts"><div class="fact"><span>When</span><strong>${esc(task.dueDate ? longDate(task.dueDate) : task.timing)}</strong></div><div class="fact"><span>Responsible for the task</span><strong>${esc(accountableRole(task))}</strong></div><div class="fact"><span>Assigned to</span><strong>${esc(assignedRole(task))}</strong></div><div class="fact"><span>Checked by</span><strong>${esc(verifierRole(task))}</strong></div></div>
@@ -1368,6 +1388,7 @@
       selectedPhase: clean.selectedPhase, yearSearch: clean.yearSearch, activeCycle: clean.activeCycle,
       cycle2027Mode: clean.cycle2027Mode, selected2027Term: clean.selected2027Term, selected2027Week: clean.selected2027Week,
       term1Mode: clean.term1Mode, selectedTerm1Week: clean.selectedTerm1Week,
+      ...(clean.carryForward ? { carryForward: clean.carryForward } : {}),
       eventOccurrences: clean.eventOccurrences, records: clean.records, assignments: clean.assignments,
       gaps: clean.gaps, lastBackup: clean.lastBackup, linkDefaultsVersion: 2
     };

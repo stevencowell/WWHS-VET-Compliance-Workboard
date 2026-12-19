@@ -158,6 +158,7 @@
         guidance: parsed.guidance !== false,
         linkDefaultsVersion: 2,
         links: parsed.linkDefaultsVersion === 2 ? safeObject(parsed.links) : {},
+        ...(parsed.carryForward !== undefined ? { carryForward: window.WWHS_CARRY.read(parsed.carryForward) } : {}),
         records: sanitiseRecords(parsed.records),
         weekly: safeObject(parsed.weekly),
         eventOccurrences: sanitiseEventOccurrences(parsed.eventOccurrences),
@@ -406,9 +407,17 @@
     return state.records[recordKey(task)] || { status: "not-started", steps: {}, milestones: {} };
   }
 
+  // Event tokens have no calendar year. Keep the original sign-off year
+  // after January too, until the user starts a separate occurrence.
+  function occurrenceReviewYear(key) {
+    const periodYear = key.split("::")[1]?.match(/^\d{4}/)?.[0];
+    const target = state.carryForward?.[key];
+    return Number(periodYear || (target ? target - 1 : currentIso.slice(0, 4)));
+  }
+
   function overallReview(task, key = recordKey(task)) {
     if (task.procedureOnly || ['completed','verified','not-applicable'].includes(state.records[key]?.status)) return null;
-    const year = Number(key.split('::')[1]?.match(/^\d{4}/)?.[0] || currentIso.slice(0,4));
+    const year = occurrenceReviewYear(key);
     const dates = [task.dueDate, ...(task.milestones || []).map(item=>item.date), key.split('::')[1]]
       .filter(value=>window.WWHS_TASK_REVIEW.date(value) && value.startsWith(`${year}-`)).sort();
     const notBefore = dates.at(-1) || '';
@@ -613,6 +622,9 @@
     const available = forecastStorageAvailable();
     const focus = new Map(getForecast().entries.map(entry => [entry.recordKey, entry.forecast.reason]));
     const items = [];
+    // An untouched duty may have only a planning marker when the week,
+    // term or year rolls over. Keep its original occurrence accessible.
+    const otherKeys = [...reviewedKeys(), ...Object.keys(state.carryForward || {})];
     const sourceGaps = {
       "critical-gap": "The current source or local process still needs confirmation.",
       "verify-live": "Confirm the current owner-system instruction and applicability.",
@@ -634,6 +646,7 @@
       const reference = task.historyOnly || task.procedureOnly;
       const status = review ? 'completed' : reference ? task.historyOnly ? "reference" : "procedure" : !available ? "unavailable" : record?.status || "not-reviewed";
       const period = key.split("::").slice(1).join("::");
+      const carriedEvent = state.carryForward?.[key] && occurrenceYear(key) === "ongoing";
       const schedule = scheduleFor(task);
       if (olderOccurrence) schedule.label = `Saved task record: ${period}. ${task.timing || "No separate due date recorded."}`;
       if (olderOccurrence && task.dueDate && occurrenceYear(key) !== task.dueDate.slice(0, 4)) {
@@ -658,7 +671,7 @@
         title: olderOccurrence ? `${clarity.title} — ${period}` : clarity.title,
         clarity: { ...clarity, title: olderOccurrence ? `${clarity.title} — ${period}` : clarity.title },
         guidanceUpdate: guidanceUpdateMessage(task),
-        year: olderOccurrence ? occurrenceYear(key) : task.allocationYear ? String(task.allocationYear) : task.dueDate ? task.dueDate.slice(0, 4) : "ongoing",
+        year: carriedEvent ? String(occurrenceReviewYear(key)) : olderOccurrence ? occurrenceYear(key) : task.allocationYear ? String(task.allocationYear) : task.dueDate ? task.dueDate.slice(0, 4) : "ongoing",
         ...(task.allocationYear && !olderOccurrence ? { planningYears: [String(task.preparationYear), String(task.allocationYear)], planningPeriodStarted: allocationPlanningHasStarted(task) } : {}),
         recordKey: reference ? "" : key,
         route: `#task/${encodeURIComponent(task.id)}${olderOccurrence || key !== recordKey(task) ? `?record=${encodeURIComponent(key)}` : ""}`,
@@ -675,7 +688,7 @@
       const key = task.dueDate ? `${task.id}::${task.dueDate.slice(0, 4)}` : recordKey(task);
       addTask(task, key);
       if (!available || task.historyOnly || task.procedureOnly) return;
-      [...new Set([...Object.keys(state.records), ...reviewedKeys()])].filter(savedKey => savedKey.split("::")[0] === task.id && savedKey !== key)
+      [...new Set([...Object.keys(state.records), ...otherKeys])].filter(savedKey => savedKey.split("::")[0] === task.id && savedKey !== key)
         .sort().forEach(savedKey => addTask(task, savedKey, true));
     });
     const currentWeek = weekKey();
@@ -698,12 +711,12 @@
     };
     data.weeklyChecks.forEach((label, index) => {
       addWeekly(label, index, currentWeek);
-      const reviewWeeks = reviewedKeys().filter(key=>key.startsWith(`weekly-scan-${index}::`)).map(key=>key.split('::')[1]);
+      const reviewWeeks = otherKeys.filter(key=>key.startsWith(`weekly-scan-${index}::`)).map(key=>key.split('::')[1]);
       if (available) [...new Set([...Object.keys(state.weekly).filter(week=>Object.prototype.hasOwnProperty.call(safeObject(state.weekly[week]), index)), ...reviewWeeks])].filter(week => week !== currentWeek && /^\d{4}-\d{2}-\d{2}$/.test(week))
         .sort().forEach(week => addWeekly(label, index, week, true));
     });
     return {
-      wing: "tas", currentYear: currentDate.getFullYear(), roleLabel: "Head Teacher TAS — all defined duties",
+      wing: "tas", carryForward: state.carryForward, currentYear: currentDate.getFullYear(), roleLabel: "Head Teacher TAS — all defined duties",
       sourceNote: `2026 school calendar last checked ${data.config.calendarChecked}. The 29 recurring dated tasks are carried into 2027 using the same day and month as provisional planning dates. Open a 2027 card to edit dates or record your source confirmation. Ongoing duties remain separate. Faculty allocations use a separate target-year record spanning the preceding Term 4 and the target year, with school dates unconfirmed.`,
       items,
       coverageNotes: [
@@ -807,6 +820,7 @@
       <section class="dialog-section task-clarity-steps"><h3>Recorded steps</h3><p class="section-help">Source links open current destinations; they do not reconstruct the source as it was at the time.</p><ol class="action-list">${clarity.steps.map((step, index) => `<li><div class="history-step"><span class="step-number">${record?.steps?.[index] ? "✓" : index + 1}</span><span>${esc(step)}</span></div>${stepGuidance(task, index)}</li>`).join("")}</ol></section>
       ${task.milestones?.length ? `<section class="dialog-section"><h3>Captured calendar milestones</h3>${guidanceLinks(window.TAS_STEP_GUIDANCE?.forMilestone(task))}<ul>${task.milestones.map((item, index) => `<li>${record?.milestones?.[index] ? "✓ " : ""}${esc(item.date)} · ${esc(item.label)}</li>`).join("")}</ul></section>` : ""}
       <details class="task-clarity-reference"><summary>Sources &amp; responsibilities</summary><div>${taskSourcePanel(task,key.split("::")[1]?.slice(0,4))}<section class="owner-systems"><h3>Open the official system</h3><div class="system-buttons">${systemButtons(task)}</div><p>${esc(task.privacy)}</p></section></div></details>
+      ${available ? carryControl(key)?.outerHTML || "" : ""}
       <div class="dialog-actions"><button class="button quiet" type="button" data-action="close-task">Close record</button></div></div>`;
     taskDialog.showModal();
   }
@@ -951,11 +965,19 @@
     return `<article class="coming-row"><button class="coming-task-open" type="button" data-action="open-task" data-task-id="${esc(task.id)}"><span class="row-number">${String(number).padStart(2, "0")}</span><span><strong>${esc(clarity.title)}</strong><small class="task-clarity-purpose">${esc(clarity.purpose)}</small><small>${esc(timing)}</small></span>${statusPill(task)}</button><div class="coming-actions">${taskCompletionActions(task)}</div></article>`;
   }
 
+  function carryControl(key) {
+    const task = data.tasks.find(item => item.id === key.split("::")[0]);
+    if (!window.WWHS_CARRY || !task || task.historyOnly || task.procedureOnly ||
+        ["completed", "verified", "not-applicable"].includes(state.records[key]?.status) || overallReview(task, key)) return null;
+    const year = occurrenceReviewYear(key);
+    return window.WWHS_CARRY.control(key, year, state.carryForward?.[key], presentation(task).title);
+  }
+
   function taskCompletionActions(task) {
     if (task.historyOnly || task.procedureOnly) return "";
     if (task.provisionalSchedule && task.operatingYear > currentDate.getFullYear()) return planTaskButton(task);
     const record = recordFor(task);
-    return `${planTaskButton(task)}${!isClosed(task) ? `<button class="button primary compact" type="button" data-action="complete-task" data-task-id="${esc(task.id)}" aria-label="Task Complete: ${esc(presentation(task).title)}" title="Tick all steps, milestones and completion checks">Task Complete</button>` : ""}
+    return `${planTaskButton(task)}${carryControl(recordKey(task))?.outerHTML || ""}${!isClosed(task) ? `<button class="button primary compact" type="button" data-action="complete-task" data-task-id="${esc(task.id)}" aria-label="Task Complete: ${esc(presentation(task).title)}" title="Tick all steps, milestones and completion checks">Task Complete</button>` : ""}
       ${record.status === "completed" ? `<span class="task-complete-label">✓ Task Complete</span>` : ""}
       ${record.status === "completed" && completionUndo.get(recordKey(task))?.after === record ? `<button class="button secondary compact" type="button" data-action="undo-complete-task" data-task-id="${esc(task.id)}" aria-label="Undo completion: ${esc(presentation(task).title)}">Undo</button>` : ""}`;
   }
@@ -1230,6 +1252,7 @@
         <section class="dialog-section task-clarity-steps"><h3>${task.historyOnly ? "Captured process" : task.procedureOnly ? "Procedure steps" : "What to do"}</h3>${task.historyOnly ? `<p class="section-help">Links open current sources, not historical copies.</p>` : ""}<ol class="action-list">${clarity.steps.map((step, index) => task.historyOnly || task.procedureOnly ? `<li><div class="history-step"><span class="step-number">${review ? "✓" : index + 1}</span><span>${esc(step)}</span></div>${stepGuidance(task, index)}</li>` : `<li><label><input type="checkbox" data-task-step="${index}" data-task-id="${esc(task.id)}" ${record.steps?.[index] ? "checked" : ""} ${review ? "disabled" : ""}><span class="step-number">${index + 1}</span><span>${esc(step)}</span></label>${stepGuidance(task, index)}</li>`).join("")}</ol></section>
         ${task.milestones ? `<section class="dialog-section"><h3>Milestones</h3><p class="section-help">${task.historyOnly ? "Captured 2026 sequence for handover and planning. Rebuild it from the live calendar each year." : "Tick each dated hand-off only after it is complete in the owner system."}</p>${guidanceLinks(window.TAS_STEP_GUIDANCE?.forMilestone(task))}<ol class="milestone-list">${task.milestones.map((item, index) => task.historyOnly ? `<li>${record.milestones?.[index] ? "✓ " : ""}<time datetime="${esc(item.date)}">${esc(longDate(item.date))}</time><span>${esc(item.label)}</span></li>` : `<li class="${record.milestones?.[index] ? "is-done" : ""}"><label><input type="checkbox" data-task-milestone="${index}" data-task-id="${esc(task.id)}" ${record.milestones?.[index] ? "checked" : ""} ${review ? "disabled" : ""}><time datetime="${esc(item.date)}">${esc(longDate(item.date))}</time><span>${esc(item.label)}</span></label></li>`).join("")}</ol></section>` : ""}
         ${planningDatePanel(task)}
+        ${carryControl(recordKey(task))?.outerHTML || ""}
         ${completionForm(task, record)}
         <details class="task-clarity-reference"><summary>Sources &amp; responsibilities</summary><div>
           <div class="fact-grid"><div><span>Timing</span><strong>${esc(task.timing)}</strong></div><div><span>Current cycle</span><strong>${esc(cycleLabel(task))}</strong></div><div><span>Accountable</span><strong>${esc(task.owner)}</strong></div><div><span>Expected verifier</span><strong>${esc(task.verifier)}</strong></div><div><span>Primary start</span><strong>${esc(primarySystemLabel(task))}</strong></div></div>
@@ -1472,6 +1495,7 @@
           ...defaultState,
           ...payload.state,
           links: localLinks,
+          ...(payload.state.carryForward !== undefined ? { carryForward: window.WWHS_CARRY.read(payload.state.carryForward) } : {}),
           records: sanitiseRecords(payload.state.records),
           weekly: safeObject(payload.state.weekly),
           eventOccurrences: sanitiseEventOccurrences(payload.state.eventOccurrences),
@@ -1802,6 +1826,15 @@
     getEntries: () => Object.keys(state.records).map(key => describeTask(key.split("::")[0], key)).filter(Boolean),
     getForecast,
     getTaskRegister,
+    carryControl,
+    carryNotice: toast,
+    saveCarryForward(targets) {
+      if (!storageIsCurrent()) return false;
+      savedStateRaw = window.WWHS_CARRY.write(data.config.storageKey, savedStateRaw, freshState, targets);
+      if (Object.keys(targets).length) state.carryForward = targets;
+      else delete state.carryForward;
+      return true;
+    },
     describeRecord,
     describeTask: id => describeTask(id),
     getHelpContext: key => {
