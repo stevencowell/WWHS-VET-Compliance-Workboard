@@ -28,6 +28,34 @@ for (const [key, text, path] of [['home', 'Home', './#home'], ['launchpad', 'Lau
 if (wing === 'launchpad') {
   nav.append(el('a', 'Finance', {href: new URL('finance/', base).href, 'data-area': 'finance'}));
   nav.append(el('a', 'Voice Console', {href: 'shortcuts://run-shortcut?name=Open%20Voice%20Console', 'aria-label': 'Open Voice Console on Mac', 'data-area': 'voice-console'}));
+  // This button is generic on the public website. The private destination
+  // is configured by the owner in this browser only, never in the repository.
+  const WORKFLOW_LINK_KEY = 'launchpad-private-workflow-link-v1';
+  const workflowURL = value => {
+    try {
+      const u = new URL(value);
+      return u.origin === 'https://chatgpt.com' && /^\/space\/page_[a-f0-9]{32}$/.test(u.pathname) && !u.search && !u.hash && !u.username && !u.password ? u.href : null;
+    } catch { return null; }
+  };
+  const workflow = el('a', 'Workflow', {href: '#workflow', 'data-area': 'workflow', 'aria-label': 'Open your private operating workflow', title: 'Open your workflow; Shift-click to change the link', target: '_blank', rel: 'noopener noreferrer'});
+  const savedWorkflow = () => { try { return workflowURL(localStorage.getItem(WORKFLOW_LINK_KEY)); } catch { return null; } };
+  const setWorkflow = () => {
+    let input = window.prompt('Paste your private ChatGPT Workflow Page link. It stays in this browser only.', savedWorkflow() || '');
+    if (input === null) return null;
+    const url = workflowURL(input.trim());
+    if (!url) { window.alert('Please use an exact private ChatGPT Space Page link. No link was saved.'); return null; }
+    try { localStorage.setItem(WORKFLOW_LINK_KEY, url); }
+    catch { window.alert('This browser could not save your workflow link.'); return null; }
+    return url;
+  };
+  workflow.href = savedWorkflow() || '#workflow';
+  workflow.addEventListener('click', event => {
+    const url = event.shiftKey ? setWorkflow() : savedWorkflow() || setWorkflow();
+    if (!url) { event.preventDefault(); return; }
+    workflow.href = url;
+  });
+  nav.append(workflow);
+
 }
 function updateAreaNavigation() {
   const current = wing === 'vet' && (!location.hash || location.hash === '#home') ? 'home' : wing;
