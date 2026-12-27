@@ -78,3 +78,7 @@ Today's lesson cards open Steve's mapped course resources in a new tab. Both Tim
 Note cards show Last action, falling back to their creation date in Launchpad. Saved edits, pins and status changes record the Sydney date; reading and repeat imports do not. Legacy undated notes remain explicitly unknown until an action occurs. Dates travel with task backups.
 
 The downloadable AI instructions now include the revised full master prompt. Every actionable task is assessed for concrete AI assistance; only the final starting shortlist is capped at five. Existing saved help text is not automatically regenerated. Reprocess the export with the current task backup to refresh help while retaining identities and progress. The standalone master prompt is also downloadable from the import panel.
+
+## Voice Console
+
+The sixth everyday card and Launchpad-only header link use the same native macOS Shortcuts URL. On the Mac, the **Open Voice Console** shortcut opens the existing Voice Console application; it does not start a voice session or any console action. The Quick links copy uses the same handoff in the current window. No local path, private data or installed application is stored in the hosted site. Other devices need a corresponding local shortcut and app; this is not a web version of Voice Console.

@@ -45,7 +45,9 @@ function open(){
   const name=card.querySelector('h2')?.textContent||'Open app';
   if(card.getAttribute('href')==='evernote:///'){nav.append(chooser(name,'#evernote-chooser'));continue;}
   if(card.getAttribute('aria-controls')==='mail-chooser'){nav.append(chooser(name,'#mail-chooser'));continue;}
-  const a=workspaceLink(name,card.href);
+  const a=card.getAttribute('href')==='shortcuts://run-shortcut?name=Open%20Voice%20Console'
+    ?el('a',name+' ↗',{href:card.getAttribute('href'),'aria-label':'Open Voice Console on Mac'})
+    :workspaceLink(name,card.href);
   a.addEventListener('click',()=>close());nav.append(a);
  }
  if(!cards.length){

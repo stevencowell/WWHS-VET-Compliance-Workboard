@@ -1,0 +1,23 @@
+/* Six everyday destinations, matching the existing launchpad appearance. */
+@media screen and (min-width:1001px) {
+  .destination-grid {grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  .destination-card {padding:18px 16px 20px;min-height:190px}
+  .destination-card h2 {font-size:20px}
+  .card-kicker {letter-spacing:1px}
+  .destination-top {margin-bottom:18px}
+}
+@media screen and (min-width:681px) and (max-width:1000px) {
+  .destination-card:nth-last-child(-n+2) {grid-column:span 2}
+}
+@media screen and (max-width:680px) {
+  .destination-card:last-child {grid-column:auto}
+}
+/* Shared header: allow the sixth link without squeezing the brand or theme control. */
+@media screen {
+  html[data-workspace="launchpad"] .workspace-areas {flex-wrap:wrap;gap:4px;min-width:0}
+  html[data-workspace="launchpad"] .workspace-areas a {padding:10px 12px;white-space:nowrap}
+}
+@media screen and (max-width:680px) {
+  html[data-workspace="launchpad"] .workspace-areas {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  html[data-workspace="launchpad"] .workspace-areas a {padding:9px 5px;font-size:13px;white-space:normal}
+}

@@ -27,6 +27,7 @@ for (const [key, text, path] of [['home', 'Home', './#home'], ['launchpad', 'Lau
 }
 if (wing === 'launchpad') {
   nav.append(el('a', 'Finance', {href: new URL('finance/', base).href, 'data-area': 'finance'}));
+  nav.append(el('a', 'Voice Console', {href: 'shortcuts://run-shortcut?name=Open%20Voice%20Console', 'aria-label': 'Open Voice Console on Mac', 'data-area': 'voice-console'}));
 }
 function updateAreaNavigation() {
   const current = wing === 'vet' && (!location.hash || location.hash === '#home') ? 'home' : wing;
