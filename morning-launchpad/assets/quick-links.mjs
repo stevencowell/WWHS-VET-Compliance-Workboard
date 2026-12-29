@@ -40,11 +40,12 @@ function open(){
  dismiss.addEventListener('click',()=>close());
  head.append(el('h2','Quick links'),dismiss);panel.append(head,el('p','Open an app and keep your place here.'));
  const nav=el('nav',null,{'aria-label':'Launchpad app shortcuts'});
- const cards=document.querySelectorAll('.destination-grid a.destination-card');
+ const cards=document.querySelectorAll('.destination-grid :is(a.destination-card,button[aria-controls="ai-console-chooser"])');
  for(const card of cards){
-  const name=card.querySelector('h2')?.textContent||'Open app';
+  const name=card.querySelector('h2, .console-title')?.textContent||'Open app';
   if(card.getAttribute('href')==='evernote:///'){nav.append(chooser(name,'#evernote-chooser'));continue;}
   if(card.getAttribute('aria-controls')==='mail-chooser'){nav.append(chooser(name,'#mail-chooser'));continue;}
+  if(card.getAttribute('aria-controls')==='ai-console-chooser'){nav.append(chooser(name,'#ai-console-chooser'));continue;}
   const a=card.getAttribute('href')==='shortcuts://run-shortcut?name=Open%20Voice%20Console'
     ?el('a',name+' ↗',{href:card.getAttribute('href'),'aria-label':'Open Voice Console on Mac'})
     :workspaceLink(name,card.href);
