@@ -27,7 +27,21 @@ for (const [key, text, path] of [['home', 'Home', './#home'], ['launchpad', 'Lau
 }
 if (wing === 'launchpad') {
   nav.append(el('a', 'Finance', {href: new URL('finance/', base).href, 'data-area': 'finance'}));
-  nav.append(el('a', 'Voice Console', {href: 'shortcuts://run-shortcut?name=Open%20Voice%20Console', 'aria-label': 'Open Voice Console on Mac', 'data-area': 'voice-console'}));
+  const consoleChooser = document.getElementById('ai-console-chooser');
+  if (consoleChooser) {
+    const consoleButton = el('button', 'AI Console', {
+      type: 'button', 'data-area': 'ai-console', 'aria-haspopup': 'dialog', 'aria-controls': consoleChooser.id
+    });
+    consoleButton.addEventListener('click', () => {
+      if (consoleChooser.open) return;
+      consoleButton.focus({preventScroll: true});
+      consoleChooser.showModal();
+    });
+    nav.append(consoleButton);
+  } else {
+    // Older cached Launchpad pages do not contain the chooser.
+    nav.append(el('a', 'Voice Console', {href: 'shortcuts://run-shortcut?name=Open%20Voice%20Console', 'aria-label': 'Open Voice Console on Mac', 'data-area': 'voice-console'}));
+  }
   // This button is generic on the public website. The private destination
   // is configured by the owner in this browser only, never in the repository.
   const WORKFLOW_LINK_KEY = 'launchpad-private-workflow-link-v1';

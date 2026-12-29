@@ -33,3 +33,17 @@ button.destination-card[aria-controls="ai-console-chooser"] {
 }
 #ai-console-chooser [role=status] {margin:0}
 #ai-console-chooser [role=status]:not(:empty) {margin-top:16px}
+/* Match the adjacent navigation links while keeping a native dialog button. */
+html[data-workspace="launchpad"] .workspace-areas button[data-area="ai-console"] {
+  appearance:none; background:transparent; border:0; border-radius:12px;
+  color:var(--muted); font:inherit; font-size:14px; font-weight:600;
+  padding:10px 12px; white-space:nowrap; cursor:pointer
+}
+@media screen and (max-width:760px) {
+  html[data-workspace="launchpad"] .workspace-areas button[data-area="ai-console"] {flex:1}
+}
+@media screen and (max-width:680px) {
+  html[data-workspace="launchpad"] .workspace-areas button[data-area="ai-console"] {
+    padding:9px 5px; font-size:13px; white-space:normal
+  }
+}
